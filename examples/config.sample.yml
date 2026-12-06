@@ -1,0 +1,70 @@
+# A filled config for a fictional candidate, so the shape is obvious.
+# Everything here is invented. Copy config.example.yml, not this file.
+
+identity:
+  name: "A. Perera"
+  email: "a.perera@example.com"
+  phone: "+94 77 000 0000"
+  location: "Colombo, Sri Lanka"
+  links:
+    linkedin: "linkedin.com/in/aperera"
+    github: "github.com/aperera"
+    portfolio: ""
+  status: "Final-year BSc (Hons) Cyber Security student, graduating June 2027. No employment history."
+
+cv:
+  source: "~/job-hunt/cv.md"
+  default_variant: "Security"
+  master: ""
+  variants:
+    - label: "Security"
+      pdf: "~/job-hunt/cv/A_Perera_CV-Security.pdf"
+      title_line: "Cyber Security Student"
+      attach_for: [soc, vapt, penetration, infosec, information security, dfir, threat, appsec, security]
+      evidence:
+        - "netinventory, a Python tool that turns an ARP table into a CSV asset register for a 40-device lab"
+        - "logtriage, a Bash and awk pipeline that ranks sshd brute-force sources across 50,000 log lines in under 2 seconds"
+        - "pcap-notes, 12 written teardowns of public malware captures, each with the filter used and the indicator extracted"
+        - "3rd place, Inter-University CTF 2025"
+      avoid: []
+    - label: "IT Support"
+      pdf: "~/job-hunt/cv/A_Perera_CV-IT-Support.pdf"
+      title_line: "IT Support and Linux Systems"
+      attach_for: [it support, help desk, service desk, systems administrator, network administrator, noc]
+      evidence:
+        - "a Debian install baseline that is idempotent: a second run reports nothing left to change"
+        - "Bash and Python scripts for routine log and inventory work"
+        - "Cisco CLI and IP subnetting, used across a 40-device home lab"
+      avoid: []
+
+search:
+  locations: [Colombo, Gampaha, Kalutara]
+  cadence: three-times-weekly
+  remote_policy: "only when the advert explicitly accepts Sri Lanka"
+  seniority: [intern, trainee, associate, junior, assistant, executive]
+  exclude_titles: [senior, lead, manager, head of, director, principal, staff]
+  max_years_required: 0
+  daily_cap: 3
+  min_score: 4
+
+sources:
+  - name: "topjobs.lk"
+    type: board
+    note: "listing readable, advert body login-gated"
+  - name: "employer careers pages"
+    type: employer
+    note: "read the PDF or OCR the poster, never the snippet"
+  - name: "LinkedIn"
+    type: login_walled
+    note: "404 to logged-out requests"
+  - name: "Wellfound"
+    type: aggregator
+    note: "confirm at the employer before drafting"
+
+never_list:
+  - "any tutorial milestone below completion"
+
+style:
+  language: en
+  max_words: 180
+  banned_words: [leverage, seamless, robust, cutting-edge, synergy, passionate, spearhead, delve, landscape, tapestry, testament, elevate, unlock, empower, holistic]

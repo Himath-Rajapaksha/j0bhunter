@@ -1,0 +1,66 @@
+# Job Hunt Loop - candidate config
+# Copy to <hunt root>/config.yml and fill from the CV. Everything here is
+# specific to one person; the skill itself stays generic.
+
+identity:
+  name: ""
+  email: ""
+  phone: ""
+  location: ""
+  links:
+    linkedin: ""
+    github: ""
+    portfolio: ""
+  # One line on where they are now. Goes into every mail paragraph 3.
+  status: ""
+
+cv:
+  # The canonical CV. The only source of facts. Never attach this file.
+  source: ""
+  # Used when no attach_for keyword matches a job title.
+  default_variant: ""
+  # Never attach this. It is an internal base file.
+  master: ""
+  variants:
+    - label: "Security"
+      pdf: "/absolute/path/to/CV-Security.pdf"
+      # Rendered title line on the page, used to confirm the right file.
+      title_line: ""
+      # Lowercase title keywords that route a job to this variant.
+      attach_for: [soc, vapt, penetration, infosec, information security, dfir, threat, appsec]
+      # One concrete proof point per line. The mail picks exactly one.
+      evidence:
+        - ""
+      # Words or topics to keep off this variant for this audience.
+      avoid: []
+
+search:
+  locations: []
+  # How often the user wants a pass. "daily", "three-times-weekly", "weekly".
+  # A cadence is not the same as a daily pass, and it belongs in the file.
+  cadence: ""
+  # How to treat remote work. Example: "only when the advert accepts Sri Lanka".
+  remote_policy: ""
+  seniority: [intern, trainee, associate, junior, assistant, executive]
+  exclude_titles: [senior, lead, manager, head of, director, principal, staff]
+  # Drop anything requiring more than this many years.
+  max_years_required: 0
+  # Draft at most this many per pass.
+  daily_cap: 5
+  # Only draft at or above this triage score.
+  min_score: 4
+
+# type is one of: board | employer | login_walled | aggregator
+sources:
+  - name: ""
+    type: board
+    note: ""
+
+# Achievements or credentials the candidate has chosen to leave off. Honoured
+# everywhere, in every mail and every CV.
+never_list: []
+
+style:
+  language: en
+  max_words: 180
+  banned_words: []

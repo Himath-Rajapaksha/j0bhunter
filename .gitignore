@@ -1,0 +1,25 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Environments
+.venv/
+venv/
+.env
+
+# Editors and OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# A live hunt never belongs in this repo. If you copy the skill into a
+# working directory, keep the candidate's data out of version control.
+# Root-anchored so examples/2026Dec6 stays tracked.
+/config.yml
+/state/
+/cv/
+/runs/
+/20*/
