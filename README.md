@@ -57,12 +57,16 @@ SKILL.md                  the procedure the agent follows
 config.example.yml        blank config, filled during setup
 scripts/
   validate_config.py      schema and attachment checks, exit 1 means stop
+  scan_ats.py             pulls live postings from public ATS board APIs
+  check_drafts.py         lints drafted blocks against the quality gate
 examples/
   config.sample.yml       a filled config for a fictional candidate
   2026Dec6/               one complete pass, brief and application block
 tests/
   test_validate_config.py
   test_skill.py
+  test_scan_ats.py
+  test_check_drafts.py
 .github/workflows/ci.yml  tests on 3.9, 3.12, 3.13
 ```
 
@@ -75,10 +79,10 @@ Everything person-specific lives in `config.yml`, so the procedure stays generic
 | `identity` | Name, email, phone, location, links, current status |
 | `cv.source` | The canonical CV. The only source of facts. Never attached |
 | `cv.variants` | One entry per CV: PDF path, title line, `attach_for` keywords, `evidence` lines, `avoid` words |
-| `search` | Locations, cadence, seniority bands, excluded titles, experience ceiling, daily cap, minimum score |
+| `search` | Locations and `exclude_locations`, cadence, seniority bands, excluded titles, experience ceiling, daily cap, minimum score, titles to match, `ats_boards` to poll |
 | `sources` | Boards, employer pages, login-walled sites, aggregators, each with its read rule |
 | `never_list` | Achievements you have chosen to leave off, honoured everywhere |
-| `style` | Language, word ceiling, banned words |
+| `style` | Language, word ceiling, greeting, banned words |
 
 `attach_for` is what routes a job to a CV. A title containing `soc` or `vapt` gets the security variant; `help desk` gets the support variant. No match means `default_variant`, with a line in the brief saying why.
 
@@ -98,19 +102,58 @@ OK  schema valid, attachments verified, 2 variant(s). Safe to run a pass.
 
 Exit code 1 means stop. Use `--schema-only` to check structure without touching the filesystem, which is what CI runs against the shipped examples.
 
+## Search harder: read the ATS, not the board
+
+Most of a job board is noise: advert bodies behind a login, roles that are years too senior, and stale posts an aggregator never closed. The ATS behind an employer's careers page has none of those problems. Those endpoints are public, unauthenticated, and return structured postings with titles, locations, dates and links.
+
+```bash
+python3 scripts/scan_ats.py --config ~/job-hunt/config.yml
+python3 scripts/scan_ats.py --board greenhouse:canonical --titles "soc,it support" --json
+```
+
+```
+greenhouse  canonical  Linux Software Engineer  Home Based - APAC  2026-11-22  https://job-boards.greenhouse.io/canonical/jobs/7432750
+```
+
+Supported: Greenhouse, Lever, Ashby, Workable, SmartRecruiters. Each parser was checked against a live board, so a payload that changes shape is reported and skipped rather than guessed at. Title matching respects word boundaries, so `soc` does not match `social`.
+
+Exit `0` is a clean scan. Exit `2` means every board failed, which is a broken search rather than an empty market, and the difference is the reason the code exists.
+
+`exclude_locations` is the filter that makes remote work usable. A posting that names a country you cannot work in is out even when it also names one you can, because "Remote, United States" is not remote work for someone who needs local payroll. Run a live pass and the difference is stark: Canonical's 319 postings produce three that accept Sri Lanka, while GitLab, Cloudflare, Elastic, Datadog, Okta, Twilio, Keeper Security and Deel produce none. Scanning those eight boards every morning returns nothing, which is the argument for the exclusion list rather than a shelf of hope.
+
+Two more caveats worth knowing. Some boards are 14 MB, so the scan asks for gzip and unpacks it, which took a live 884-posting board from 17 seconds to 3.5. And on SmartRecruiters, `releasedDate` is the refresh date rather than the publication date, so freshness filtering there proves nothing and the title filter has to do the work.
+
+## Write better: lint the drafts, do not admire them
+
+```bash
+python3 scripts/check_drafts.py --config ~/job-hunt/config.yml 2026Dec8/applications.md
+```
+
+It fails a block when the body runs past the word ceiling, carries an em dash, an exclamation mark or a bracketed placeholder, uses a banned word, names an attachment that is not on disk, disagrees with itself over the attachment name, opens with a stock phrase, repeats another draft's opening, or reproduces a second paragraph almost word for word. It warns when the signature is thin or the requirements line is missing.
+
+```
+### 2. Intern - Digital Forensics - Sri Lanka CERT
+  FAIL  subject is 86 characters, over the 78 limit
+5 block(s) in 1 file(s): 1 failure(s), 0 warning(s), 1 block(s) not ready
+```
+
+It does not judge whether the writing is good. It removes the errors that are objectively wrong, so the reading is spent on judgement. When the employer dictates the subject line, add `**Subject fixed:** yes` and a long subject stands, because their instruction outranks a length rule.
+
 ## Development
 
 ```bash
-make test      # 29 tests, no network, no real PDFs
+make test      # 85 tests, no network, no real PDFs
 make lint      # byte-compile every script
 make validate CONFIG=~/job-hunt/config.yml
+make scan CONFIG=~/job-hunt/config.yml
+make drafts FILE=2026Dec8/applications.md
 ```
 
-Tests use only the standard library plus `pyyaml`, and run on Python 3.9 through 3.13. CI runs the same suite on every push.
+Tests use only the standard library plus `pyyaml`, and run on Python 3.9 through 3.13. CI runs the same suite on every push, plus two checks a unit test cannot make: the shipped example must lint clean, and an ATS token that 404s must exit non-zero.
 
 ## The safety model
 
-Eleven rules, and the pass is not finished until each one holds.
+Twelve rules, and the pass is not finished until each one holds.
 
 1. Never send, submit, or click Apply. Draft only.
 2. Every fact traces to the CV or the `identity` block. No invented metrics, employers, skills, dates, or authorship.
@@ -123,6 +166,7 @@ Eleven rules, and the pass is not finished until each one holds.
 9. Deadline order, always.
 10. No bracketed placeholders in a finished draft.
 11. Honour `style` and `never_list`.
+12. A draft is not finished until `check_drafts.py` exits 0 on it. Fix the block, not the linter.
 
 Zero drafts is a valid pass. A day with two strong applications beats a day with twenty generic ones.
 
@@ -146,7 +190,7 @@ The rules in this skill were not written from imagination. Each one comes from w
 
 ## Requirements
 
-Python 3.9 or later, `pyyaml`, and Poppler's `pdftotext` for the identity check. Everything else is prose the agent follows.
+Python 3.9 or later, `pyyaml`, and Poppler's `pdftotext` for the identity check. The scanner uses only `urllib` from the standard library, so there is nothing new to install. Everything else is prose the agent follows.
 
 ## License
 

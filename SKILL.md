@@ -39,6 +39,18 @@ Never draft an application before `config.yml` exists. A draft written without t
 | `status` | "where am I", "what's due" | nothing, report only |
 | `followup` | applications silent 7+ days | dated folder, `followups.tsv` |
 
+## Shipped tools
+
+Three scripts sit beside this file. They exist because the checks below are the ones an agent ticks optimistically, and a script cannot be optimistic.
+
+| Command | Answers | Exit codes |
+|---|---|---|
+| `python3 scripts/validate_config.py <root>/config.yml` | Is the config complete, and does every attachment exist, post-date the CV source, and carry the candidate's own name and email? | `0` run the pass, `1` stop |
+| `python3 scripts/scan_ats.py --config <root>/config.yml` | What is on the public ATS boards right now, filtered by title, place and age? | `0` clean, `2` every board failed (a broken search, not an empty market) |
+| `python3 scripts/check_drafts.py --config <root>/config.yml <folder>/applications.md` | Does every block pass the mechanical half of the quality gate? | `0` sendable, `1` at least one block is not |
+
+Add `--require-greeting` to `check_drafts.py` when `style.greeting` is `required`. Neither scanner nor linter judges whether the writing is good; they remove the errors that are objectively wrong, so the reading is spent on judgement.
+
 ## Hard rules
 
 1. **Never send, submit, or click Apply.** Draft only. The candidate presses the button. If they say "just send it", the answer is the draft plus one line saying it is ready.
@@ -52,12 +64,13 @@ Never draft an application before `config.yml` exists. A draft written without t
 9. **Deadline order, always.** Closest closing date first.
 10. **No bracketed placeholders in a finished draft.** Resolve from the CV or drop the sentence.
 11. **Honour `style` and `never_list` from config.** Banned words, word ceiling, em dashes, and anything the candidate has decided not to list.
+12. **A draft is not finished until `check_drafts.py` exits 0 on it.** Fix the block, do not edit the linter. If a finding is genuinely wrong for this mail, say so in the brief and leave the finding visible.
 
 ## The pass
 
 **Step 0, load state.** Read `config.yml`, `state/sent.tsv`, and the newest dated folder. Anything in the newest folder was already covered.
 
-**Step 1, scan.** Work the `sources` list. Target 30 to 60 raw hits before filtering.
+**Step 1, scan.** Work the `sources` list. Target 30 to 60 raw hits before filtering. Run `scan_ats.py` first when `search.ats_boards` is set: it returns live postings with titles, places, dates and employer links, and those links are the employer page you need for Step 3. Set `search.exclude_locations` to the places the candidate cannot work, and expect most remote boards to return nothing because of it. Fall back to reading boards by hand for everything the ATS cannot see. A directory or board that returns nothing is a broken source, not a quiet market, so say which one it was.
 
 **Step 2, triage.** Score 1 to 5, and write every posting to `discovered.tsv` including the rejects. The reject list is what makes tomorrow cheap.
 
@@ -135,6 +148,8 @@ Dear Hiring Manager,
 
 `discovered.tsv` carries every posting seen: date, company, role, source, url, score, reason.
 
+When the employer dictates the subject line, keep their wording and add `**Subject fixed:** yes` under it. `check_drafts.py` then leaves a long subject alone, because the employer's instruction outranks a length rule.
+
 ## Mail body recipe
 
 Three paragraphs, 120 to 180 words, one lead proof point:
@@ -173,11 +188,14 @@ Tab separated, no quoting, append only. Never rewrite history.
 
 Tick all of these or name the one that failed in the brief. An honest gap beats a clean-looking report.
 
-Run `python3 scripts/validate_config.py <root>/config.yml` first if the validator is installed beside this skill. It checks the schema and all three attachment conditions in one command, and a non-zero exit means stop before scanning.
+Run `python3 scripts/validate_config.py <root>/config.yml` first. It checks the schema and all three attachment conditions in one command, and a non-zero exit means stop before scanning.
+
+Run `python3 scripts/check_drafts.py --config <root>/config.yml <folder>/applications.md` before writing the brief. A non-zero exit means a block is not ready, and the finding names which.
 
 - [ ] Every attachment exists, is newer than the CV source, and carries the candidate's own name and email on page 1
 - [ ] Every employer is corroborated by a careers page, ATS entry, registry listing, or matching address domain
 - [ ] Every body is within the word ceiling, with no em dashes, banned words, or brackets
+- [ ] No two drafts in the pass open the same way, or share a second paragraph almost word for word
 - [ ] Every job in `applications.md` has a row in both the dated `discovered.tsv` and `state/discovered.tsv`
 - [ ] Nothing already in `sent.tsv` or `state/discovered.tsv` was drafted again
 - [ ] No claim absent from the CV
@@ -193,4 +211,6 @@ Run `python3 scripts/validate_config.py <root>/config.yml` first if the validato
 | Writing the attachment name from memory | `ls -l` the exact path before the block exists. |
 | Treating a listing snippet as the requirements | The snippet is a title. Read the employer's page. |
 | Skipping the rejects | Log them. The reject list is the cheapest part of tomorrow. |
+| Reusing one body across five jobs | Five employers, five openings. `check_drafts.py` fails twins for a reason. |
+| Trusting the brief's own counts | Count the blocks. A brief that says "134 to 156 words" over bodies of 129 to 151 was not counted. |
 | Padding a thin day | Zero drafts with a reason is a good pass. |

@@ -36,6 +36,10 @@ REQUIRED_TOP = ["identity", "cv", "search", "sources", "style"]
 REQUIRED_IDENTITY = ["name", "email", "phone", "location"]
 REQUIRED_VARIANT = ["label", "pdf", "attach_for", "evidence"]
 OPTIONAL_SEARCH = ["locations", "cadence", "seniority", "daily_cap", "min_score"]
+# Kept in step with ENDPOINTS in scan_ats.py; tests/test_skill.py asserts the
+# two lists agree, so a provider cannot be added to one and forgotten in the
+# other.
+ATS_PROVIDERS = {"greenhouse", "lever", "ashby", "workable", "smartrecruiters"}
 
 
 @dataclass
@@ -132,6 +136,28 @@ def check_schema(cfg: dict, report: Report) -> None:
     for key in OPTIONAL_SEARCH:
         if key not in search:
             report.warn(f"search.{key} not set; the pass will use its own default")
+
+    boards = search.get("ats_boards")
+    if boards is not None:
+        if not isinstance(boards, list):
+            report.error("search.ats_boards is not a list")
+        else:
+            for i, board in enumerate(boards):
+                if not isinstance(board, dict):
+                    report.error(f"search.ats_boards[{i}] is not a mapping")
+                    continue
+                provider = str(board.get("provider") or "").strip().lower()
+                if provider not in ATS_PROVIDERS:
+                    report.error(
+                        f"search.ats_boards[{i}].provider {provider!r} is not one of "
+                        f"{sorted(ATS_PROVIDERS)}"
+                    )
+                if _blank(board.get("token")):
+                    report.error(f"search.ats_boards[{i}].token is empty")
+
+    titles = search.get("titles")
+    if titles is not None and not isinstance(titles, list):
+        report.error("search.titles is not a list")
 
     sources = cfg.get("sources")
     if isinstance(sources, list):

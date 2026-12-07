@@ -39,10 +39,25 @@ jobs:
       - name: Skill structure tests
         run: python tests/test_skill.py
 
+      - name: Scanner tests
+        run: python tests/test_scan_ats.py
+
+      - name: Draft linter tests
+        run: python tests/test_check_drafts.py
+
       - name: Shipped example stays a runnable skeleton
         run: |
           python scripts/validate_config.py --schema-only examples/config.sample.yml
           if python scripts/validate_config.py --schema-only config.example.yml; then
             echo "config.example.yml is blank and must not validate" >&2
+            exit 1
+          fi
+          python scripts/check_drafts.py --config examples/config.sample.yml \
+            --no-file-check examples/2026Dec6/applications.md
+
+      - name: A broken ATS search exits non-zero
+        run: |
+          if python scripts/scan_ats.py --board greenhouse:this-token-does-not-exist --quiet; then
+            echo "a board that 404s must not exit 0" >&2
             exit 1
           fi

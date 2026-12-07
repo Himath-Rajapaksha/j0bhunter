@@ -4,6 +4,7 @@
 **Subject:** Junior SOC Analyst - A. Perera
 **Attach:** A_Perera_CV-Security.pdf
 **CV file:** /home/aperera/job-hunt/cv/A_Perera_CV-Security.pdf
+**Requirements:** Log analysis, Linux, Wireshark, Python. Entry level, no years stated.
 
 Dear Hiring Manager,
 

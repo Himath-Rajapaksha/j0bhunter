@@ -68,6 +68,35 @@ class ContentTests(unittest.TestCase):
         for target in (".config/opencode/skills", ".claude/skills", ".agents/skills"):
             self.assertIn(target, readme)
 
+    def test_skill_names_every_shipped_script(self):
+        text = SKILL.read_text(encoding="utf-8")
+        for script in ("validate_config.py", "scan_ats.py", "check_drafts.py"):
+            self.assertTrue((REPO / "scripts" / script).is_file(), f"{script} is missing")
+            self.assertIn(script, text, f"SKILL.md never mentions {script}")
+
+
+class ScriptContractTests(unittest.TestCase):
+    """The validator and the scanner must not drift apart."""
+
+    def test_ats_provider_lists_agree(self):
+        sys.path.insert(0, str(REPO / "scripts"))
+        import scan_ats
+        import validate_config
+
+        self.assertEqual(
+            validate_config.ATS_PROVIDERS,
+            set(scan_ats.ENDPOINTS),
+            "validate_config.ATS_PROVIDERS and scan_ats.ENDPOINTS disagree",
+        )
+
+    def test_every_endpoint_is_https(self):
+        sys.path.insert(0, str(REPO / "scripts"))
+        import scan_ats
+
+        for provider, template in scan_ats.ENDPOINTS.items():
+            self.assertTrue(template.startswith("https://"), f"{provider} is not https")
+            self.assertIn("{token}", template, f"{provider} takes no token")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

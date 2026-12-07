@@ -49,6 +49,25 @@ search:
   daily_cap: 5
   # Only draft at or above this triage score.
   min_score: 4
+  # Job titles worth matching, in plain words. Used by the ATS scan and by
+  # whoever reads the boards. Word boundaries apply, so "soc" misses "social".
+  titles: []
+  # Public ATS boards, polled directly by scripts/scan_ats.py. These endpoints
+  # need no login and return structured postings with titles, locations and
+  # links, which makes them the cheapest source in the hunt.
+  # provider is one of: greenhouse, lever, ashby, workable, smartrecruiters
+  # The token is the last path segment of the board URL, e.g.
+  # https://job-boards.greenhouse.io/canonical means token: canonical
+  ats_boards: []
+  #   - provider: greenhouse
+  #     token: canonical
+  #     label: Canonical
+  # Drop ATS postings older than this many days. 0 disables the filter.
+  ats_max_age_days: 45
+  # A posting naming one of these places is out, even when it also names a
+  # place that is in. "Remote, United States" is not remote work for someone
+  # who needs local payroll, and the difference is the whole filter.
+  exclude_locations: []
 
 # type is one of: board | employer | login_walled | aggregator
 sources:
@@ -63,4 +82,7 @@ never_list: []
 style:
   language: en
   max_words: 180
+  # required: every mail opens with "Dear ...". optional: no salutation, the
+  # body starts on the role. Both are valid; pick one and hold it.
+  greeting: required
   banned_words: []

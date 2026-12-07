@@ -38,7 +38,7 @@ cv:
       avoid: []
 
 search:
-  locations: [Colombo, Gampaha, Kalutara]
+  locations: [Colombo, Gampaha, Kalutara, worldwide, anywhere, apac]
   cadence: three-times-weekly
   remote_policy: "only when the advert explicitly accepts Sri Lanka"
   seniority: [intern, trainee, associate, junior, assistant, executive]
@@ -46,6 +46,13 @@ search:
   max_years_required: 0
   daily_cap: 3
   min_score: 4
+  titles: [soc analyst, security analyst, it support, help desk, systems administrator]
+  ats_boards:
+    - provider: greenhouse
+      token: canonical
+      label: Canonical
+  ats_max_age_days: 45
+  exclude_locations: [united states, canada, united kingdom, emea]
 
 sources:
   - name: "topjobs.lk"
@@ -67,4 +74,5 @@ never_list:
 style:
   language: en
   max_words: 180
+  greeting: required
   banned_words: [leverage, seamless, robust, cutting-edge, synergy, passionate, spearhead, delve, landscape, tapestry, testament, elevate, unlock, empower, holistic]

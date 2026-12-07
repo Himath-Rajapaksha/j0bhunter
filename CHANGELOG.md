@@ -4,6 +4,54 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.2.0] - 2026-12-08
+
+Searching and drafting both moved from prose the agent follows to checks that
+can fail. A live pass had already drifted in exactly the ways the new tools
+catch: two policy subjects were registered as losers, and five drafts opened
+almost identically.
+
+### Added
+
+- `scripts/scan_ats.py`: pulls live postings from the public board APIs of
+  Greenhouse, Lever, Ashby, Workable and SmartRecruiters. Title matching
+  respects word boundaries, an unknown location is kept rather than dropped,
+  and duplicates across boards collapse. Exit `2` when every board fails, so a
+  broken search cannot be mistaken for an empty market. Asks for gzip: a live
+  884-posting board went from 17s to 3.5s.
+- `scripts/check_drafts.py`: the mechanical half of the quality gate. Word
+  ceiling, em dashes, exclamation marks, placeholders, banned words, stock
+  openings, twin opening paragraphs, attachment existence and agreement,
+  signature contents, subject length. `--require-greeting` and
+  `--no-file-check` for the cases that need them.
+- `search.ats_boards`, `search.titles`, `search.ats_max_age_days` and
+  `style.greeting` in the config schema, validated rather than merely documented.
+- Rule 12: a draft is not finished until the linter exits 0 on it.
+- 56 new tests (85 total), all offline. CI now also asserts that the shipped
+  example lints clean and that a 404ing ATS token exits non-zero.
+
+### Changed
+
+- `SKILL.md` gains a tools table and points Step 1 at the ATS scan before the
+  by-hand boards, because the scan returns the employer link that Step 3 needs.
+- The shipped example now carries a `Requirements` line, so the example and the
+  linter agree.
+- The validator knows the five ATS provider names; a test keeps that list and
+  the scanner's in step.
+
+### Fixed
+
+- Lever sends epoch milliseconds, which the scanner read as an unparseable
+  string and therefore as "fresh". It is now parsed as a date.
+- SmartRecruiters returned its own API address as the posting URL; it now
+  rewrites to the human page.
+- Workable puts city, state and country at the top level rather than in a
+  location object, so its postings came back with no location at all.
+- `strip_greeting` left a blank line behind, which made every greeting-shaped
+  body look like a duplicate of the one before it.
+
 ## [0.1.0] - 2026-12-06
 
 First release. The rules were written by watching an agent fail without them,
@@ -38,4 +86,5 @@ not from imagination.
 - Pinned hunt root: setup named a root the resolution order could not find from
   another directory.
 
+[0.2.0]: https://github.com/Himath-Rajapaksha/job-hunt-loop/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Himath-Rajapaksha/job-hunt-loop/releases/tag/v0.1.0
