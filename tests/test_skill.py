@@ -59,6 +59,16 @@ class ContentTests(unittest.TestCase):
         self.assertTrue(numbers, "no numbered hard rules found")
         self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
 
+    def test_name_matches_the_repository_and_its_folder(self):
+        """A skill whose name disagrees with its directory loads wrong or not
+        at all, and the failure is silent in every harness."""
+        self.assertEqual(frontmatter().get("name"), REPO.name)
+
+    def test_readme_installs_under_the_skill_name(self):
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        for target in ("~/.config/opencode/skills/", "~/.claude/skills/", "~/.agents/skills/"):
+            self.assertIn(f"cp -r {REPO.name} {target}", readme)
+
     def test_referenced_files_exist(self):
         for name in ("config.example.yml", "README.md", "LICENSE"):
             self.assertTrue((REPO / name).is_file(), f"{name} is missing")

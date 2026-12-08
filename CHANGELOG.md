@@ -6,6 +6,23 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+### Changed
+
+- Renamed to `j0bhunter`. The skill folder, the frontmatter `name`, the
+  repository and every install path now agree, which the spec requires and a
+  renamed-skill bug punishes: a `name` that disagrees with its directory fails
+  to load in some harnesses and loads under the wrong name in others.
+- Installing is now `cp -r j0bhunter ~/.config/opencode/skills/` and the same
+  for the other two targets, since the folder already carries its name.
+
+### Added
+
+- Two tests that would have caught the rename by hand: the frontmatter name
+  must equal the repository folder name, and the README must install under
+  that name.
+
 ## [0.2.0] - 2026-12-08
 
 Searching and drafting both moved from prose the agent follows to checks that
@@ -93,5 +110,6 @@ not from imagination.
 - Pinned hunt root: setup named a root the resolution order could not find from
   another directory.
 
-[0.2.0]: https://github.com/Himath-Rajapaksha/job-hunt-loop/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Himath-Rajapaksha/job-hunt-loop/releases/tag/v0.1.0
+[0.3.0]: https://github.com/Himath-Rajapaksha/j0bhunter/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/Himath-Rajapaksha/j0bhunter/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Himath-Rajapaksha/j0bhunter/releases/tag/v0.1.0

@@ -1,5 +1,5 @@
 ---
-name: job-hunt-loop
+name: j0bhunter
 description: Use when the user wants job applications drafted on a recurring basis, a daily or weekly job hunt or job search pass run from their CV, an application tracker seeded and maintained, follow-ups on applications already sent, or a hunt resumed from where a previous pass stopped. Also use when the user says they are applying daily, asks to find jobs, asks what to send today, or asks which CV to attach to a role.
 ---
 

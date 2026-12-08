@@ -1,6 +1,6 @@
-# Job Hunt Loop
+# j0bhunter
 
-[![CI](https://github.com/Himath-Rajapaksha/job-hunt-loop/actions/workflows/ci.yml/badge.svg)](https://github.com/Himath-Rajapaksha/job-hunt-loop/actions/workflows/ci.yml)
+[![CI](https://github.com/Himath-Rajapaksha/j0bhunter/actions/workflows/ci.yml/badge.svg)](https://github.com/Himath-Rajapaksha/j0bhunter/actions/workflows/ci.yml)
 
 A stateful job-application loop for AI coding agents. It reads your CV, finds entry-level postings, triages them, and drafts one complete application pack per role, in deadline order. It never sends anything.
 
@@ -34,10 +34,10 @@ An `applications.md` block looks like [this](examples/2026Dec6/applications.md),
 The skill is a single folder. Copy it wherever your agent looks for skills.
 
 ```bash
-git clone https://github.com/Himath-Rajapaksha/job-hunt-loop.git
-cp -r job-hunt-loop ~/.config/opencode/skills/job-hunt-loop   # OpenCode
-cp -r job-hunt-loop ~/.claude/skills/job-hunt-loop            # Claude Code
-cp -r job-hunt-loop ~/.agents/skills/job-hunt-loop            # Codex, Copilot CLI, Gemini CLI
+git clone https://github.com/Himath-Rajapaksha/j0bhunter.git
+cp -r j0bhunter ~/.config/opencode/skills/     # OpenCode
+cp -r j0bhunter ~/.claude/skills/               # Claude Code
+cp -r j0bhunter ~/.agents/skills/               # Codex, Copilot CLI, Gemini CLI
 ```
 
 It follows the [agentskills.io](https://agentskills.io/specification) layout: `SKILL.md` with `name` and `description` frontmatter, plus supporting files.
@@ -142,7 +142,7 @@ It does not judge whether the writing is good. It removes the errors that are ob
 ## Development
 
 ```bash
-make test      # 87 tests, no network, no real PDFs
+make test      # 89 tests, no network, no real PDFs
 make lint      # byte-compile every script
 make validate CONFIG=~/job-hunt/config.yml
 make scan CONFIG=~/job-hunt/config.yml

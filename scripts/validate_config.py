@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a job-hunt-loop config.yml before a pass runs.
+"""Validate a j0bhunter config.yml before a pass runs.
 
 Two levels of check:
 
@@ -230,7 +230,7 @@ def validate(cfg: dict, check_files: bool = True) -> Report:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Validate a job-hunt-loop config.yml",
+        description="Validate a j0bhunter config.yml",
     )
     parser.add_argument("config", help="path to config.yml")
     parser.add_argument(

@@ -43,7 +43,7 @@ try:
 except ImportError:  # pragma: no cover - dependency guard
     sys.exit("pyyaml is required: python3 -m pip install pyyaml")
 
-USER_AGENT = "job-hunt-loop/0.2 (+https://github.com/Himath-Rajapaksha/job-hunt-loop)"
+USER_AGENT = "j0bhunter/0.3 (+https://github.com/Himath-Rajapaksha/j0bhunter)"
 TIMEOUT = 45
 
 ENDPOINTS = {
