@@ -3,7 +3,7 @@ name: j0bhunter
 description: Use when the user wants job applications drafted on a recurring basis, a daily or weekly job hunt or job search pass run from their CV, an application tracker seeded and maintained, follow-ups on applications already sent, or a hunt resumed from where a previous pass stopped. Also use when the user says they are applying daily, asks to find jobs, asks what to send today, or asks which CV to attach to a role.
 ---
 
-# Job Hunt Loop
+# j0bhunter
 
 A stateful loop: read the candidate config, scan sources, triage to a shortlist, draft application packs in deadline order, write a dated folder, update state.
 
@@ -17,6 +17,8 @@ Hunt root, first match wins: `$JOB_HUNT_ROOT`, then the path in `~/.job-hunt-roo
 Config lives at `<root>/config.yml`. State lives at `<root>/state/`.
 
 When the user names a root explicitly, write that absolute path into `~/.job-hunt-root` so the next session finds it from any directory. Do not rely on the working directory for this, and do not symlink into `$HOME` as a substitute.
+
+A wrong root is worse than no root, because it looks like a first run. If the resolved root has no `state/sent.tsv` but a pinned or obvious root does, stop and use the populated one. Starting fresh over live state re-scans every board, re-drafts roles that were already sent, and silently loses the reason tomorrow's pass is cheap. The pin lives in the user's home, so write it for the account the agent actually runs as, not only for the one you happen to be.
 
 If `config.yml` is missing, run **setup** before anything else:
 

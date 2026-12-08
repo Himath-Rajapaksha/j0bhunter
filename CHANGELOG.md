@@ -6,6 +6,15 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A missing `~/.job-hunt-root` resolves to an empty `~/job-hunt` and looks
+  exactly like a first run, so a session could start scanning from nothing
+  while a populated hunt sat elsewhere. The root section now says to stop when
+  the resolved root has no `state/sent.tsv` and a populated one exists, and to
+  write the pin for the account the agent runs as.
+- The `SKILL.md` title still said "Job Hunt Loop" after the rename.
+
 ## [0.3.0] - 2026-12-08
 
 ### Changed
