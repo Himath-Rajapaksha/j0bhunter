@@ -86,6 +86,8 @@ Draft only what reaches `search.min_score`, and stop at `search.daily_cap`. Zero
 
 **Step 3, confirm.** Anything from an aggregator gets confirmed at the employer. Record the canonical URL.
 
+A login gate on the advert body is not a dead end. Open the advert page itself and read the address off it: boards such as topjobs.lk hide the duties behind a session but still publish the employer's email, because "apply by email" needs one. That address is the whole application once the title and closing date are known. Harvest it before you mark a posting blocked, and mark it blocked only when the page carries no address and the employer's own site carries none either.
+
 **Step 4, draft.** Deadline order. One variant per application, chosen by `attach_for` keyword match against the title. No match means `default_variant`, with one line in the brief saying why.
 
 **Step 5, write the dated folder.** See the output contract.
