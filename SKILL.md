@@ -135,6 +135,7 @@ Start with: Example Bank, closes in 48 hours.
 **Subject:** Junior IT Support Executive - <candidate name>
 **Attach:** <filename>.pdf
 **CV file:** /absolute/path/<filename>.pdf
+**Requirements:** <what the advert asked for, or that it was unreadable>
 
 <REQUIREMENTS UNKNOWN, only when the body was unreadable>
 
@@ -149,6 +150,8 @@ Dear Hiring Manager,
 ```
 
 `discovered.tsv` carries every posting seen: date, company, role, source, url, score, reason.
+
+When the application goes through a web form rather than an address, write `**Send via:** form` in place of `Send to` and `Subject`. A form posting has neither, and asking for them made every form application look broken.
 
 When the employer dictates the subject line, keep their wording and add `**Subject fixed:** yes` under it. `check_drafts.py` then leaves a long subject alone, because the employer's instruction outranks a length rule.
 

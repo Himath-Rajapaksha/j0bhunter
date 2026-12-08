@@ -26,10 +26,17 @@ almost identically.
   openings, twin opening paragraphs, attachment existence and agreement,
   signature contents, subject length. `--require-greeting` and
   `--no-file-check` for the cases that need them.
-- `search.ats_boards`, `search.titles`, `search.ats_max_age_days` and
-  `style.greeting` in the config schema, validated rather than merely documented.
+- `search.ats_boards`, `search.titles`, `search.ats_max_age_days`,
+  `search.exclude_locations` and `style.greeting` in the config schema,
+  validated rather than merely documented.
+- `search.exclude_locations`: a posting that names a country the candidate
+  cannot work in is out even when it also names one they can. A live pass made
+  the case better than prose can: Canonical's 319 postings produce three that
+  accept Sri Lanka, and eight comparable boards produce none.
+- `**Send via:** form` in a block, so a web-form application is not failed for
+  the recipient and subject it cannot have.
 - Rule 12: a draft is not finished until the linter exits 0 on it.
-- 56 new tests (85 total), all offline. CI now also asserts that the shipped
+- 58 new tests (87 total), all offline. CI now also asserts that the shipped
   example lints clean and that a 404ing ATS token exits non-zero.
 
 ### Changed

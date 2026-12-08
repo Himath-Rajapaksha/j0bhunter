@@ -194,6 +194,42 @@ class ExampleTests(unittest.TestCase):
         self.assertEqual(failures, 0, [f.message for b in blocks for f in b.findings if f.level == cd.FAIL])
 
 
+class FormApplicationTests(unittest.TestCase):
+    """A web-form posting has no recipient and no subject to get wrong."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.pdf = self.root / "cv-security.pdf"
+        self.pdf.write_bytes(b"%PDF-1.4\n")
+
+    def lint_text(self, text: str):
+        path = self.root / "applications.md"
+        path.write_text(text, encoding="utf-8")
+        return cd.lint([str(path)], 180, cd.DEFAULT_BANNED, IDENTITY, True)
+
+    def form_block(self) -> str:
+        return block(cv_path=str(self.pdf)).replace(
+            "**Send to:** careers@example.lk\n**Subject:** Junior SOC Analyst - A. Perera\n",
+            "**Send via:** form, employer careers portal\n",
+        )
+
+    def test_form_block_needs_no_recipient_or_subject(self):
+        blocks, failures = self.lint_text(self.form_block())
+        self.assertEqual(
+            failures, 0, [f.message for b in blocks for f in b.findings if f.level == cd.FAIL]
+        )
+
+    def test_email_block_still_requires_both(self):
+        text = block(cv_path=str(self.pdf)).replace(
+            "**Send to:** careers@example.lk\n", ""
+        ).replace("**Subject:** Junior SOC Analyst - A. Perera\n", "")
+        blocks, failures = self.lint_text(text)
+        self.assertEqual(failures, 1)
+        self.assertIn("missing header", " ".join(f.message for b in blocks for f in b.findings))
+
+
 class CliTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

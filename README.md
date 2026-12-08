@@ -137,12 +137,12 @@ It fails a block when the body runs past the word ceiling, carries an em dash, a
 5 block(s) in 1 file(s): 1 failure(s), 0 warning(s), 1 block(s) not ready
 ```
 
-It does not judge whether the writing is good. It removes the errors that are objectively wrong, so the reading is spent on judgement. When the employer dictates the subject line, add `**Subject fixed:** yes` and a long subject stands, because their instruction outranks a length rule.
+It does not judge whether the writing is good. It removes the errors that are objectively wrong, so the reading is spent on judgement. When the employer dictates the subject line, add `**Subject fixed:** yes` and a long subject stands, because their instruction outranks a length rule. When the application goes through a web form instead of an address, write `**Send via:** form` in place of the recipient and subject, since a form has neither.
 
 ## Development
 
 ```bash
-make test      # 85 tests, no network, no real PDFs
+make test      # 87 tests, no network, no real PDFs
 make lint      # byte-compile every script
 make validate CONFIG=~/job-hunt/config.yml
 make scan CONFIG=~/job-hunt/config.yml

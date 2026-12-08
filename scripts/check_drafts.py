@@ -154,7 +154,13 @@ def check_block(
 ) -> None:
     headers = block.headers
 
+    # A posting applied for through a web form has no recipient and no subject
+    # line, and demanding both made every form application look broken.
+    form_only = str(headers.get("Send via", "")).strip().lower().startswith("form")
+
     for key in REQUIRED_HEADERS:
+        if form_only and key in ("Send to", "Subject"):
+            continue
         if not headers.get(key):
             block.fail(f"missing header: {key}")
 
@@ -163,7 +169,7 @@ def check_block(
         if not re.search(r"form|portal|apply|web", send_to, re.I):
             block.fail(f"'Send to' is neither an address nor a form: {send_to!r}")
 
-    subject = headers.get("Subject", "")
+    subject = "" if form_only else headers.get("Subject", "")
     fixed = str(headers.get("Subject fixed", "")).strip().lower().startswith(
         ("yes", "true", "1", "employer")
     )
