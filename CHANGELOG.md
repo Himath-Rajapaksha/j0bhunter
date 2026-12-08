@@ -15,6 +15,16 @@ All notable changes to this project are documented here. Format follows
   write the pin for the account the agent runs as.
 - The `SKILL.md` title still said "Job Hunt Loop" after the rename.
 
+### Added
+
+- `assets/loop.svg`: an animated diagram of one pass, at the top of the README.
+  It animates through the four stages and sends a dot back along the return leg,
+  because the loop is the product and a static flow chart undersells it. It also
+  reads correctly frozen, since SMIL does not run everywhere.
+- Two tests: every local image the README points at exists, and the SVG still
+  carries a `<title>`, a `<desc>` and an `role="img"`, so a decoration cannot
+  quietly become inaccessible.
+
 ## [0.3.0] - 2026-12-08
 
 ### Changed

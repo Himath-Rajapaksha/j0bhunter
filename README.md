@@ -6,6 +6,8 @@ A stateful job-application loop for AI coding agents. It reads your CV, finds en
 
 Day one produces drafts. Day two is the point: the state files stop the same advert being re-read and the same role being re-drafted.
 
+![One pass: scan boards and ATS feeds, triage and log every reject, draft the shortlist in deadline order, write state, then the next pass starts where this one stopped](assets/loop.svg)
+
 ## Why this exists
 
 Applying for jobs daily fails for a boring reason. Each session starts from nothing, so you re-read the same boards, re-score the same postings, and re-draft the same roles. Nothing accumulates. Meanwhile the drafts themselves are usually unusable, because an agent working without your CV open fills the gaps with bracketed placeholders or invented requirements.
@@ -59,6 +61,8 @@ scripts/
   validate_config.py      schema and attachment checks, exit 1 means stop
   scan_ats.py             pulls live postings from public ATS board APIs
   check_drafts.py         lints drafted blocks against the quality gate
+assets/
+  loop.svg                the diagram at the top of this file, animated
 examples/
   config.sample.yml       a filled config for a fictional candidate
   2026Dec6/               one complete pass, brief and application block
@@ -142,7 +146,7 @@ It does not judge whether the writing is good. It removes the errors that are ob
 ## Development
 
 ```bash
-make test      # 89 tests, no network, no real PDFs
+make test      # 91 tests, no network, no real PDFs
 make lint      # byte-compile every script
 make validate CONFIG=~/job-hunt/config.yml
 make scan CONFIG=~/job-hunt/config.yml

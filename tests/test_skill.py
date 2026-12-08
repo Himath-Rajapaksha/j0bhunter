@@ -73,6 +73,26 @@ class ContentTests(unittest.TestCase):
         for name in ("config.example.yml", "README.md", "LICENSE"):
             self.assertTrue((REPO / name).is_file(), f"{name} is missing")
 
+    def test_readme_images_exist(self):
+        """A README image is a link, and a link to nothing renders as a broken
+        icon that nobody tests because it is only decoration."""
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme)
+        self.assertTrue(images, "README lost its diagram")
+        for src in images:
+            if src.startswith(("http://", "https://")):
+                continue
+            self.assertTrue((REPO / src).is_file(), f"README points at missing {src}")
+
+    def test_diagram_is_animated_and_explains_itself(self):
+        """An SVG that only sits there is a screenshot with extra steps, and one
+        without a title is invisible to a screen reader."""
+        svg = (REPO / "assets" / "loop.svg").read_text(encoding="utf-8")
+        self.assertIn("<animate", svg)
+        self.assertIn("<title", svg)
+        self.assertIn("<desc", svg)
+        self.assertIn('role="img"', svg)
+
     def test_readme_documents_the_install_targets(self):
         readme = (REPO / "README.md").read_text(encoding="utf-8")
         for target in (".config/opencode/skills", ".claude/skills", ".agents/skills"):

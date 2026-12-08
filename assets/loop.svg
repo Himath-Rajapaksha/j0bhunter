@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="210" viewBox="0 0 880 210" role="img" aria-labelledby="loopTitle loopDesc">
+  <title id="loopTitle">One pass of j0bhunter</title>
+  <desc id="loopDesc">Four stages in a row: scan boards and ATS feeds, triage every posting and log the rejects, draft the shortlist in deadline order, write state. A return arrow runs from state back to scan, labelled: the next pass starts where this one stopped.</desc>
+
+  <defs>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111b2e"/>
+      <stop offset="1" stop-color="#0b1220"/>
+    </linearGradient>
+
+    <!-- one arrow, reused three times between the boxes -->
+    <g id="arw" fill="none" stroke="#3b4a63" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="0" y1="0" x2="50" y2="0"/>
+      <path d="M44 -5 L51 0 L44 5"/>
+    </g>
+
+    <path id="ret" d="M765 130 L765 154 Q765 168 751 168 L129 168 Q115 168 115 154 L115 124" fill="none"/>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="879" height="209" rx="14" fill="url(#card)" stroke="#1b2537"/>
+
+  <text x="40" y="37" fill="#5f7189" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="2.2">ONE PASS</text>
+  <text x="840" y="37" fill="#5f7189" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="2.2">DRAFTED, NEVER SENT</text>
+
+  <!-- boxes -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <!-- 01 scan -->
+    <rect x="40" y="58" width="150" height="66" rx="10" fill="#131f34" stroke="#25344a"/>
+    <rect x="40" y="58" width="150" height="66" rx="10" fill="#38bdf8" opacity="0">
+      <animate attributeName="opacity" values="0;0.13;0.13;0;0" keyTimes="0;0.04;0.89;0.97;1" dur="9s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="40" y="58" width="150" height="66" rx="10" fill="none" stroke="#38bdf8" stroke-width="1.4" opacity="0">
+      <animate attributeName="opacity" values="0;0.9;0.9;0;0" keyTimes="0;0.04;0.89;0.97;1" dur="9s" repeatCount="indefinite"/>
+    </rect>
+    <text x="58" y="87" fill="#dbe6f5" font-size="13" font-weight="600">scan</text>
+    <text x="58" y="107" fill="#7e8fa8" font-size="10.5">boards, ATS</text>
+
+    <!-- 02 triage -->
+    <rect x="257" y="58" width="150" height="66" rx="10" fill="#131f34" stroke="#25344a"/>
+    <rect x="257" y="58" width="150" height="66" rx="10" fill="#38bdf8" opacity="0">
+      <animate attributeName="opacity" values="0;0.13;0.13;0;0" keyTimes="0;0.25;0.89;0.97;1" dur="9s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="257" y="58" width="150" height="66" rx="10" fill="none" stroke="#38bdf8" stroke-width="1.4" opacity="0">
+      <animate attributeName="opacity" values="0;0.9;0.9;0;0" keyTimes="0;0.25;0.89;0.97;1" dur="9s" repeatCount="indefinite"/>
+    </rect>
+    <text x="275" y="87" fill="#dbe6f5" font-size="13" font-weight="600">triage</text>
+    <text x="275" y="107" fill="#7e8fa8" font-size="10.5">score, log rejects</text>
+
+    <!-- 03 draft -->
+    <rect x="473" y="58" width="150" height="66" rx="10" fill="#131f34" stroke="#25344a"/>
+    <rect x="473" y="58" width="150" height="66" rx="10" fill="#38bdf8" opacity="0">
+      <animate attributeName="opacity" values="0;0.13;0.13;0;0" keyTimes="0;0.46;0.89;0.97;1" dur="9s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="473" y="58" width="150" height="66" rx="10" fill="none" stroke="#38bdf8" stroke-width="1.4" opacity="0">
+      <animate attributeName="opacity" values="0;0.9;0.9;0;0" keyTimes="0;0.46;0.89;0.97;1" dur="9s" repeatCount="indefinite"/>
+    </rect>
+    <text x="491" y="87" fill="#dbe6f5" font-size="13" font-weight="600">draft</text>
+    <text x="491" y="107" fill="#7e8fa8" font-size="10.5">deadline order</text>
+
+    <!-- 04 state -->
+    <rect x="690" y="58" width="150" height="66" rx="10" fill="#131f34" stroke="#25344a"/>
+    <rect x="690" y="58" width="150" height="66" rx="10" fill="#38bdf8" opacity="0">
+      <animate attributeName="opacity" values="0;0.13;0.13;0;0" keyTimes="0;0.67;0.89;0.97;1" dur="9s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="690" y="58" width="150" height="66" rx="10" fill="none" stroke="#38bdf8" stroke-width="1.4" opacity="0">
+      <animate attributeName="opacity" values="0;0.9;0.9;0;0" keyTimes="0;0.67;0.89;0.97;1" dur="9s" repeatCount="indefinite"/>
+    </rect>
+    <text x="708" y="87" fill="#dbe6f5" font-size="13" font-weight="600">state</text>
+    <text x="708" y="107" fill="#7e8fa8" font-size="10.5">sent, discovered</text>
+  </g>
+
+  <!-- connectors -->
+  <use href="#arw" x="198" y="91"/>
+  <use href="#arw" x="415" y="91"/>
+  <use href="#arw" x="631" y="91"/>
+
+  <!-- the return leg: why day two is cheap -->
+  <use href="#ret" stroke="#2b3a52" stroke-width="1.3" stroke-dasharray="4 5"/>
+  <path d="M110 131 L115 123 L120 131" fill="none" stroke="#2b3a52" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- the handoff: one dot leaves state and arrives at scan. cx/cy rather than
+       animateMotion, because attribute animation renders everywhere the opacity
+       animation does and a motion path does not. -->
+  <circle cx="765" cy="130" r="3.2" fill="#38bdf8">
+    <animate attributeName="cx" dur="9s" repeatCount="indefinite" keyTimes="0;0.74;0.79;0.94;0.97;1"
+             values="765;765;751;129;115;115"/>
+    <animate attributeName="cy" dur="9s" repeatCount="indefinite" keyTimes="0;0.74;0.79;0.94;0.97;1"
+             values="130;130;168;168;124;124"/>
+  </circle>
+
+  <text x="427" y="193" fill="#7e8fa8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" letter-spacing="0.3">next pass starts where this one stopped<animate attributeName="fill-opacity" values="0.55;0.55;1;1;0.55" keyTimes="0;0.74;0.9;0.96;1" dur="9s" repeatCount="indefinite"/></text>
+</svg>
