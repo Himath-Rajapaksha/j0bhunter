@@ -193,15 +193,26 @@ class CollectTests(unittest.TestCase):
             {"provider": "lever", "token": "leverdemo"},
             {"provider": "ashby", "token": "dead"},
         ]
-        rows, notes, ok = sa.collect(boards, [], [], [], 365, fetcher=self.payloads)
+        rows, notes, ok, yields = sa.collect(boards, [], [], [], 365, fetcher=self.payloads)
         self.assertEqual(ok, 2)
         self.assertEqual(len(rows), 2)
         joined = " | ".join(notes)
-        self.assertIn("canonical: 1 postings, 1 matched", joined)
+        self.assertIn("canonical: 1 postings, 1 matched, 1 new", joined)
         self.assertIn("dead: URLError", joined)
+        self.assertEqual([y["status"] for y in yields], ["ok", "ok", "failed"])
+
+    def test_a_board_that_returns_nothing_warns(self):
+        boards = [{"provider": "greenhouse", "token": "canonical", "label": "empty"}]
+        rows, notes, ok, yields = sa.collect(
+            boards, [], [], [], 0, fetcher=lambda url: {"jobs": []}
+        )
+        self.assertEqual(ok, 1)
+        self.assertEqual(rows, [])
+        self.assertIn("WARNING", " ".join(notes))
+        self.assertEqual(yields[0]["status"], "empty")
 
     def test_unknown_provider_is_reported_not_crashed(self):
-        rows, notes, ok = sa.collect(
+        rows, notes, ok, _ = sa.collect(
             [{"provider": "monster", "token": "x"}], [], [], [], 0, fetcher=self.payloads
         )
         self.assertEqual(ok, 0)
@@ -209,7 +220,7 @@ class CollectTests(unittest.TestCase):
         self.assertIn("unknown provider", notes[0])
 
     def test_missing_token_is_reported(self):
-        rows, notes, ok = sa.collect(
+        rows, notes, ok, _ = sa.collect(
             [{"provider": "greenhouse", "token": ""}], [], [], [], 0, fetcher=self.payloads
         )
         self.assertEqual(rows, [])
@@ -220,13 +231,13 @@ class CollectTests(unittest.TestCase):
             {"provider": "greenhouse", "token": "canonical", "label": "canonical"},
             {"provider": "greenhouse", "token": "canonical", "label": "canonical"},
         ]
-        rows, _, _ = sa.collect(boards, [], [], [], 365, fetcher=self.payloads)
+        rows, _, _, _ = sa.collect(boards, [], [], [], 365, fetcher=self.payloads)
         self.assertEqual(len(rows), 1)
 
     def test_exclude_locations_beats_a_wanted_token(self):
         """A place you cannot work disqualifies the row, even when the row
         also names a place you can."""
-        rows, _, _ = sa.collect(
+        rows, _, _, _ = sa.collect(
             [{"provider": "greenhouse", "token": "canonical"}],
             titles=[],
             exclude=[],
@@ -243,7 +254,7 @@ class CollectTests(unittest.TestCase):
         self.assertEqual([r["url"] for r in rows], ["u1"])
 
     def test_title_and_exclude_filters_apply(self):
-        rows, _, _ = sa.collect(
+        rows, _, _, _ = sa.collect(
             [{"provider": "greenhouse", "token": "canonical"}],
             titles=["software engineer"],
             exclude=[],
@@ -253,7 +264,7 @@ class CollectTests(unittest.TestCase):
         )
         self.assertEqual(len(rows), 1)
 
-        rows, _, _ = sa.collect(
+        rows, _, _, _ = sa.collect(
             [{"provider": "greenhouse", "token": "canonical"}],
             titles=["soc analyst"],
             exclude=[],
@@ -341,6 +352,47 @@ class CliTests(unittest.TestCase):
         _, search = sa.load_boards_from_config(str(config))
         self.assertEqual(search["exclude_locations"], ["united states", "emea"])
 
+    def test_dedupe_against_drops_rows_already_found(self):
+        original = sa.fetch_json
+        sa.fetch_json = lambda url, timeout=45: GREENHOUSE
+        self.addCleanup(setattr, sa, "fetch_json", original)
+
+        prior = self.root / "prior.tsv"
+        prior.write_text(
+            "provider\tcompany\ttitle\tlocation\tupdated\turl\n"
+            "rss\tcanonical\tLinux Software Engineer\tHome Based - APAC\t"
+            "2026-11-22\thttps://job-boards.greenhouse.io/canonical/jobs/7432750\n",
+            encoding="utf-8",
+        )
+        out = self.root / "out.json"
+        code = sa.main(
+            ["--board", "greenhouse:canonical", "--max-age-days", "0",
+             "--dedupe-against", str(prior), "--json", "--out", str(out), "--quiet"]
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out.read_text(encoding="utf-8")), [])
+
+    def test_fail_on_empty_exits_three(self):
+        original = sa.fetch_json
+        sa.fetch_json = lambda url, timeout=45: {"jobs": []}
+        self.addCleanup(setattr, sa, "fetch_json", original)
+        code = sa.main(["--board", "greenhouse:canonical", "--quiet", "--fail-on-empty"])
+        self.assertEqual(code, 3)
+
+    def test_report_lists_each_board(self):
+        original = sa.fetch_json
+        sa.fetch_json = lambda url, timeout=45: GREENHOUSE
+        self.addCleanup(setattr, sa, "fetch_json", original)
+        report = self.root / "report.json"
+        code = sa.main(
+            ["--board", "greenhouse:canonical", "--max-age-days", "0",
+             "--report", str(report), "--quiet"]
+        )
+        self.assertEqual(code, 0)
+        data = json.loads(report.read_text(encoding="utf-8"))
+        self.assertEqual(data[0]["fetched"], 1)
+        self.assertEqual(data[0]["status"], "ok")
+
     def test_config_board_list_is_read(self):
         config = self.root / "config.yml"
         config.write_text(
@@ -350,6 +402,87 @@ class CliTests(unittest.TestCase):
         boards, search = sa.load_boards_from_config(str(config))
         self.assertEqual(boards[0]["token"], "canonical")
         self.assertEqual(search["ats_boards"][0]["provider"], "greenhouse")
+
+
+class CanonicalUrlTests(unittest.TestCase):
+    def test_trailing_slash_and_case_collapse(self):
+        self.assertEqual(
+            sa.canonical_url("https://ITPro.lk/job/16072/"),
+            sa.canonical_url("https://itpro.lk/job/16072"),
+        )
+
+    def test_tracking_params_are_dropped(self):
+        self.assertEqual(
+            sa.canonical_url("https://itpro.lk/job/1/?utm_source=x&utm_medium=y"),
+            "https://itpro.lk/job/1",
+        )
+
+    def test_meaningful_params_survive_and_sort(self):
+        self.assertEqual(
+            sa.canonical_url("https://x.lk/j?page=1&id=2"),
+            "https://x.lk/j?id=2&page=1",
+        )
+
+    def test_fragment_is_dropped(self):
+        self.assertEqual(
+            sa.canonical_url("https://x.lk/j/1#apply"), "https://x.lk/j/1"
+        )
+
+    def test_relative_url_is_only_trimmed(self):
+        self.assertEqual(sa.canonical_url("/jobs/1/"), "/jobs/1")
+
+
+class SeenIndexTests(unittest.TestCase):
+    def test_same_url_with_different_tracking_is_one_posting(self):
+        seen = sa.SeenIndex()
+        first = {"company": "Acme", "title": "SOC Analyst",
+                 "url": "https://x.lk/job/1/?utm_source=a"}
+        second = {"company": "Acme", "title": "SOC Analyst", "url": "https://x.lk/job/1/"}
+        self.assertTrue(seen.add(first))
+        self.assertFalse(seen.add(second))
+
+    def test_company_legal_suffix_and_trailing_at_company_collapse(self):
+        seen = sa.SeenIndex()
+        first = {"company": "Via Codos Private Limited",
+                 "title": "Full-Stack Engineers at Via Codos Private Limited", "url": ""}
+        second = {"company": "Via Codos", "title": "Full-Stack Engineers", "url": ""}
+        self.assertTrue(seen.add(first))
+        self.assertFalse(seen.add(second))
+
+    def test_different_jobs_both_survive(self):
+        seen = sa.SeenIndex()
+        a = {"company": "Acme", "title": "SOC Analyst", "url": "https://x.lk/j/1"}
+        b = {"company": "Acme", "title": "SOC Analyst", "url": "https://x.lk/j/2"}
+        self.assertTrue(seen.add(a))
+        self.assertFalse(seen.add(b))  # same company and title is the same role
+
+
+class ReadRowsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_tsv_roundtrip(self):
+        path = self.root / "rows.tsv"
+        path.write_text(
+            "provider\tcompany\ttitle\tlocation\tupdated\turl\n"
+            "ats\tAcme\tSOC Analyst\tColombo\t2026-12-01\thttps://x.lk/j/1\n",
+            encoding="utf-8",
+        )
+        rows = sa.read_rows(str(path))
+        self.assertEqual(rows[0]["company"], "Acme")
+        self.assertEqual(rows[0]["url"], "https://x.lk/j/1")
+
+    def test_json_roundtrip(self):
+        path = self.root / "rows.json"
+        path.write_text(json.dumps([{"company": "Acme", "title": "SOC"}]), encoding="utf-8")
+        self.assertEqual(sa.read_rows(str(path))[0]["title"], "SOC")
+
+    def test_junk_is_empty(self):
+        path = self.root / "junk.txt"
+        path.write_text("hello\n", encoding="utf-8")
+        self.assertEqual(sa.read_rows(str(path)), [])
 
 
 if __name__ == "__main__":

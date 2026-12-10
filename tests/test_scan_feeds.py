@@ -237,7 +237,7 @@ class CollectTests(unittest.TestCase):
                 return json.dumps(ITPRO_JSON).encode()
             return RSS
 
-        rows, notes, ok = sf.collect(
+        rows, notes, ok, yields = sf.collect(
             sources,
             titles=["scrum master"],
             exclude=[],
@@ -249,9 +249,43 @@ class CollectTests(unittest.TestCase):
         # The same role appears in RSS and JSON; it must be deduped.
         self.assertEqual([r["title"] for r in rows], ["Scrum Master at Xeynergy"])
         self.assertTrue(any("2 postings" in n for n in notes))
+        self.assertEqual([y["new"] for y in yields], [1, 0])
+
+    def test_same_url_from_two_sources_is_one_posting(self):
+        rss = b"""<?xml version="1.0"?><rss><channel>
+            <item><title>Scrum Master at Xeynergy</title>
+            <link>https://itpro.lk/job/16071/</link></item></channel></rss>"""
+        sources = [
+            {"type": "rss", "url": "https://itpro.lk/rss", "label": "rss"},
+            {"type": "json", "url": "https://itpro.lk/api/v1/jobs", "label": "json"},
+        ]
+
+        def fetcher(url):
+            if url.endswith("api/v1/jobs"):
+                return json.dumps(
+                    [{"title": "Scrum Master", "company": "Xeynergy",
+                      "url": "https://itpro.lk/job/16071/?utm_source=feed"}]
+                ).encode()
+            return rss
+
+        rows, _, _, _ = sf.collect(
+            sources, [], [], [], 0, fetcher=fetcher,
+        )
+        self.assertEqual(len(rows), 1)
+
+    def test_a_feed_that_returns_nothing_warns(self):
+        rows, notes, ok, yields = sf.collect(
+            [{"type": "rss", "url": "https://x/rss", "label": "quiet"}],
+            [], [], [], 0,
+            fetcher=lambda u: b"<?xml version='1.0'?><rss><channel></channel></rss>",
+        )
+        self.assertEqual(ok, 1)
+        self.assertEqual(rows, [])
+        self.assertIn("WARNING", " ".join(notes))
+        self.assertEqual(yields[0]["status"], "empty")
 
     def test_unknown_type_and_missing_url_do_not_count_as_ok(self):
-        rows, notes, ok = sf.collect(
+        rows, notes, ok, _ = sf.collect(
             [{"type": "carrier-pigeon", "url": "x"}, {"type": "rss"}],
             [], [], [], 0, fetcher=lambda u: b"",
         )
@@ -264,7 +298,7 @@ class CollectTests(unittest.TestCase):
         def dead(url):
             raise urllib.error.URLError("down")
 
-        rows, notes, ok = sf.collect(
+        rows, notes, ok, _ = sf.collect(
             [{"type": "rss", "url": "https://x/rss", "label": "x"}],
             [], [], [], 0, fetcher=dead,
         )
@@ -287,7 +321,7 @@ class CollectTests(unittest.TestCase):
             "from_sitemap": "https://example.lk/sitemap.xml",
             "label": "example",
         }
-        rows, notes, ok = sf.collect(
+        rows, notes, ok, _ = sf.collect(
             [source], titles=[], exclude=[], locations=[], max_age_days=0, fetcher=fetcher
         )
         self.assertEqual(ok, 1)
@@ -298,7 +332,7 @@ class CollectTests(unittest.TestCase):
         self.assertTrue(any("2 pages, 2 postings" in n for n in notes))
 
     def test_stale_rows_are_dropped(self):
-        rows, _, _ = sf.collect(
+        rows, _, _, _ = sf.collect(
             [{"type": "rss", "url": "https://itpro.lk/rss/all/"}],
             titles=[], exclude=[], locations=[],
             max_age_days=1,
@@ -363,6 +397,74 @@ class CliTests(unittest.TestCase):
         sf.ats.fetch_bytes = dead
         self.addCleanup(setattr, sf.ats, "fetch_bytes", original)
         self.assertEqual(sf.main(["--feed", "rss:https://x/rss", "--quiet"]), 2)
+
+    def test_dedupe_against_a_prior_ats_scan(self):
+        original = sf.ats.fetch_bytes
+        sf.ats.fetch_bytes = lambda url, timeout=45, body=None: RSS
+        self.addCleanup(setattr, sf.ats, "fetch_bytes", original)
+
+        prior = self.root / "ats.tsv"
+        prior.write_text(
+            "provider\tcompany\ttitle\tlocation\tupdated\turl\n"
+            "ats\tVia Codos Private Limited\tFull-Stack Engineers\t\t\t"
+            "https://itpro.lk/job/16072/full-stack-engineers/\n",
+            encoding="utf-8",
+        )
+        out = self.root / "out.json"
+        code = sf.main(
+            ["--feed", "rss:https://itpro.lk/rss/all/", "--max-age-days", "0",
+             "--dedupe-against", str(prior), "--json", "--out", str(out), "--quiet"]
+        )
+        self.assertEqual(code, 0)
+        titles = [row["title"] for row in json.loads(out.read_text(encoding="utf-8"))]
+        self.assertEqual(titles, ["Scrum Master at Xeynergy"])
+
+    def test_fail_on_empty_exits_three(self):
+        original = sf.ats.fetch_bytes
+        sf.ats.fetch_bytes = (
+            lambda url, timeout=45, body=None:
+            b"<?xml version='1.0'?><rss><channel></channel></rss>"
+        )
+        self.addCleanup(setattr, sf.ats, "fetch_bytes", original)
+        code = sf.main(["--feed", "rss:https://x/rss", "--quiet", "--fail-on-empty"])
+        self.assertEqual(code, 3)
+
+    def test_report_lists_each_feed(self):
+        original = sf.ats.fetch_bytes
+        sf.ats.fetch_bytes = lambda url, timeout=45, body=None: RSS
+        self.addCleanup(setattr, sf.ats, "fetch_bytes", original)
+        report = self.root / "report.json"
+        code = sf.main(
+            ["--feed", "rss:https://x/rss", "--max-age-days", "0",
+             "--report", str(report), "--quiet"]
+        )
+        self.assertEqual(code, 0)
+        data = json.loads(report.read_text(encoding="utf-8"))
+        self.assertEqual(data[0]["fetched"], 2)
+        self.assertEqual(data[0]["status"], "ok")
+
+    def test_explicit_max_age_beats_config(self):
+        original = sf.ats.fetch_bytes
+        sf.ats.fetch_bytes = (
+            lambda url, timeout=45, body=None:
+            b"""<?xml version="1.0"?><rss><channel>
+                <item><title>Old Job</title><link>https://x/1</link>
+                <pubDate>Mon, 01 Jan 2020 00:00:00 +0000</pubDate></item></channel></rss>"""
+        )
+        self.addCleanup(setattr, sf.ats, "fetch_bytes", original)
+        config = self.root / "config.yml"
+        config.write_text(
+            "search:\n  feed_max_age_days: 3650\n  feeds:\n"
+            "    - type: rss\n      url: https://x/rss\n",
+            encoding="utf-8",
+        )
+        out = self.root / "out.json"
+        code = sf.main(
+            ["--config", str(config), "--max-age-days", "0",
+             "--json", "--out", str(out), "--quiet"]
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(len(json.loads(out.read_text(encoding="utf-8"))), 1)
 
     def test_feeds_read_from_config(self):
         config = self.root / "config.yml"

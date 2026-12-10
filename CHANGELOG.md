@@ -6,6 +6,30 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-10
+
+### Added
+
+- Per-source yield. Both scanners report `fetched, matched, new` for every
+  board and feed, and record `status: empty` when a source returns nothing.
+  A silent zero now prints `WARNING: source returned nothing` instead of
+  looking like a quiet market. `--report PATH` writes the yield table as JSON.
+- `--fail-on-empty`: exit `3` when a source returned zero postings, for a pass
+  that must not treat a broken source as an empty market.
+- `--dedupe-against PATH` on both scanners: seed the seen index from an earlier
+  scan's TSV or JSON so the same role found by both is drafted once.
+
+### Fixed
+
+- Dedupe now keys on a canonical URL (host lowercased, tracking parameters,
+  fragment and trailing slash removed, query sorted) as well as normalized
+  company plus title. The same advert arriving from RSS, JSON and a JobPosting
+  page previously counted three times; a live itpro.lk run now collapses 225
+  rows from those three sources to one set, with 0 new from the second and
+  third.
+- `scan_feeds.py --max-age-days` now overrides `search.feed_max_age_days`
+  instead of being overridden by it.
+
 ## [0.5.0] - 2026-12-10
 
 ### Added

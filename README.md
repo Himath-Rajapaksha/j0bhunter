@@ -158,9 +158,30 @@ feeds:
     label: itpro.lk
 ```
 
-A JSON endpoint that omits the advert URL still works: `mapping.url_template` builds it from a field (`"https://itpro.lk/job/{id}/"`), and a numeric location id is treated as unknown rather than printed as a place. Feed rows are deduplicated against each other by normalized company and title, so the same role in an RSS feed and a JSON endpoint appears once.
+A JSON endpoint that omits the advert URL still works: `mapping.url_template` builds it from a field (`"https://itpro.lk/job/{id}/"`), and a numeric location id is treated as unknown rather than printed as a place. Feed rows are deduplicated by canonical URL and by normalized company plus title, so the same role in an RSS feed, a JSON endpoint and a JobPosting page appears once.
 
 `sitemap` rows are page leads whose title comes from the URL slug, not verified postings. Every source keeps the same hard rule as the rest of the skill: read, never submit.
+
+### Know what a source actually yielded
+
+Both scanners print one line per source: `label: fetched postings, matched, new`. `new` is what survived dedupe. A live itpro.lk run makes the difference visible — 100 JSON postings, 25 RSS items and 100 JobPosting pages collapsed to one set, with the RSS and JobPosting passes adding 0 new rows each:
+
+```
+itpro.lk: 100 postings, 29 matched, 29 new
+itpro.lk-rss: 25 postings, 9 matched, 0 new
+itpro.lk-jsonld: 100 postings, 25 matched, 0 new
+```
+
+A source that fetches nothing prints `WARNING: source returned nothing`, because a changed selector and a quiet market look identical otherwise. Pass `--report report.json` to write the yield table, and `--fail-on-empty` to exit `3` when a source goes silent.
+
+To collapse duplicates across the two scanners, chain them:
+
+```bash
+python3 scripts/scan_ats.py  --config ~/job-hunt/config.yml --json --out ats.json
+python3 scripts/scan_feeds.py --config ~/job-hunt/config.yml --dedupe-against ats.json --json --out feeds.json
+```
+
+Both use the same key: a canonical URL (lowercased host, no tracking parameters, no trailing slash, sorted query) and a normalized company and title (`Private Limited` and a trailing `at <company>` removed).
 
 ## Write better: lint the drafts, do not admire them
 

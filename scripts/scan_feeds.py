@@ -28,10 +28,16 @@ Output is a TSV on stdout: provider, company, title, location, updated, url.
 Diagnostics go to stderr. This is deliberately the same shape scan_ats.py
 emits, so a pass can concatenate the two streams and triage once.
 
+Diagnostics report per-feed yield (fetched, matched, new), so a feed that
+returns nothing is visible instead of looking like a quiet day. Pass
+--dedupe-against a previous scan's TSV/JSON to drop postings an earlier scanner
+already found; both scanners share the same canonical-URL key.
+
 Exit codes:
     0  the scan ran
     1  no feeds were configured
     2  every feed failed; a broken search, not an empty market
+    3  --fail-on-empty was set and at least one feed returned zero postings
 """
 
 from __future__ import annotations
@@ -440,6 +446,8 @@ def fetch_source(source: dict, fetcher=None) -> tuple[list[dict], str | None, bo
             with ThreadPoolExecutor(max_workers=int(source.get("workers") or 6)) as pool:
                 for page_rows in pool.map(read_page, urls):
                     rows.extend(page_rows)
+            # The page count is the one success note worth keeping: it says how
+            # much of the sitemap was actually read.
             return rows, f"{label}: {len(urls)} pages, {len(rows)} postings", True
 
         if stype == "json":
@@ -447,7 +455,7 @@ def fetch_source(source: dict, fetcher=None) -> tuple[list[dict], str | None, bo
             text = raw if isinstance(raw, str) else raw.decode("utf-8", errors="replace")
             payload = json.loads(text)
             rows = parse_json(payload, label, url, source.get("mapping"))
-            return rows, f"{label}: {len(rows)} postings", True
+            return rows, None, True
 
         raw = fetcher(url)
         if stype in ("rss", "atom"):
@@ -463,33 +471,9 @@ def fetch_source(source: dict, fetcher=None) -> tuple[list[dict], str | None, bo
             rows = parse_html(raw.decode("utf-8", errors="replace"), url, label)
         else:  # pragma: no cover - guarded above
             rows = []
-        return rows, f"{label}: {len(rows)} postings", True
+        return rows, None, True
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
         return [], f"{label}: {type(exc).__name__} {exc}", False
-
-
-def _company_key(company: str) -> str:
-    """Normalize a company name so 'Via Codos' and 'Via Codos (Pvt) Ltd' match."""
-    normalized = ats.normalize(company)
-    for suffix in (" private limited", " pvt ltd", " pvt limited", " limited",
-                   " ltd", " plc", " inc", " llc", " pvt"):
-        if normalized.endswith(suffix):
-            normalized = normalized[: -len(suffix)].strip()
-    return normalized
-
-
-def _strip_company(title: str, company: str) -> str:
-    """Drop a trailing 'at <company>' / '- <company>' so a board title and a
-    feed title for the same role dedupe to one key."""
-    company_norm = ats.normalize(company)
-    if not company_norm:
-        return title
-    lowered = title.lower()
-    for separator in (" at ", " - ", " | ", " – "):
-        suffix = separator + company.lower()
-        if lowered.endswith(suffix):
-            return title[: -len(suffix)]
-    return title
 
 
 def collect(
@@ -500,20 +484,40 @@ def collect(
     max_age_days: int = 45,
     exclude_locations: list[str] | None = None,
     fetcher=None,
-) -> tuple[list[dict], list[str], int]:
+    seen: "ats.SeenIndex | None" = None,
+) -> tuple[list[dict], list[str], int, list[dict]]:
+    """Return (rows, notes, feeds_ok, yields).
+
+    Same identity and dedupe rules as scan_ats.py: a canonical URL first, then
+    normalized company and title. A source that returns nothing is recorded as
+    status "empty" rather than silently passing for a quiet market.
+    """
     exclude_locations = exclude_locations or []
     rows: list[dict] = []
     notes: list[str] = []
+    yields: list[dict] = []
     ok = 0
-    seen: set[tuple[str, str]] = set()
+    seen = seen or ats.SeenIndex()
 
     for source in sources:
         source_rows, note, succeeded = fetch_source(source, fetcher=fetcher)
+        label = (
+            _text(source.get("label"))
+            or urllib.parse.urlparse(_text(source.get("url"))).netloc
+            or _text(source.get("type"))
+        )
+        provider = _text(source.get("type")).lower()
         if note:
             notes.append(note)
         if not succeeded:
+            yields.append(
+                {"label": label, "provider": provider, "status": "failed",
+                 "fetched": 0, "matched": 0, "new": 0}
+            )
             continue
         ok += 1
+        matched = 0
+        new = 0
         for row in source_rows:
             title = row["title"]
             if not title:
@@ -528,17 +532,29 @@ def collect(
                 continue
             if not ats.is_fresh(row["updated"], max_age_days):
                 continue
-            key = (
-                _company_key(row["company"]),
-                ats.normalize(_strip_company(title, row["company"])),
+            matched += 1
+            if seen.add(row):
+                rows.append(row)
+                new += 1
+
+        fetched = len(source_rows)
+        if fetched == 0:
+            if note and notes and notes[-1] == note:
+                notes.pop()
+            notes.append(
+                f"{label}: 0 postings (WARNING: source returned nothing, "
+                "it may have changed or gone quiet)"
             )
-            if key in seen:
-                continue
-            seen.add(key)
-            rows.append(row)
+        else:
+            notes.append(f"{label}: {fetched} postings, {matched} matched, {new} new")
+        yields.append(
+            {"label": label, "provider": provider,
+             "status": "empty" if fetched == 0 else "ok",
+             "fetched": fetched, "matched": matched, "new": new}
+        )
 
     rows.sort(key=lambda r: (r["updated"] or ""), reverse=True)
-    return rows, notes, ok
+    return rows, notes, ok, yields
 
 
 def load_sources_from_config(path: str) -> tuple[list[dict], dict]:
@@ -570,9 +586,27 @@ def main(argv: list[str] | None = None) -> int:
         "--exclude-locations",
         help="comma-separated places that disqualify a posting, overrides config",
     )
-    parser.add_argument("--max-age-days", type=int, default=45, help="0 disables the freshness filter")
+    parser.add_argument(
+        "--max-age-days",
+        type=int,
+        default=None,
+        help="0 disables the freshness filter; defaults to search.feed_max_age_days",
+    )
     parser.add_argument("--json", action="store_true", help="emit JSON instead of TSV")
     parser.add_argument("--out", help="write to this file instead of stdout")
+    parser.add_argument(
+        "--dedupe-against",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="drop postings already listed in this TSV/JSON file, repeatable",
+    )
+    parser.add_argument("--report", help="write a per-feed yield report as JSON")
+    parser.add_argument(
+        "--fail-on-empty",
+        action="store_true",
+        help="exit 3 when a feed returned zero postings",
+    )
     parser.add_argument("--quiet", action="store_true", help="suppress per-feed diagnostics")
     args = parser.parse_args(argv)
 
@@ -602,19 +636,43 @@ def main(argv: list[str] | None = None) -> int:
         print("no feeds configured: add search.feeds or pass --feed", file=sys.stderr)
         return 1
 
-    max_age = search.get("feed_max_age_days", args.max_age_days)
-    rows, notes, ok = collect(
+    if args.max_age_days is not None:
+        max_age = args.max_age_days
+    else:
+        max_age = search.get("feed_max_age_days", 45)
+
+    seen = ats.SeenIndex()
+    for path in args.dedupe_against:
+        try:
+            seen.add_all(ats.read_rows(path))
+        except OSError as exc:
+            print(f"could not read {path}: {exc}", file=sys.stderr)
+
+    rows, notes, ok, yields = collect(
         sources=sources,
         titles=titles,
         exclude=exclude,
         locations=locations,
         max_age_days=int(max_age or 0),
         exclude_locations=exclude_locations,
+        seen=seen,
     )
 
     if not args.quiet:
         for note in notes:
             print(note, file=sys.stderr)
+        if args.dedupe_against:
+            print(
+                f"deduped against {len(args.dedupe_against)} file(s)",
+                file=sys.stderr,
+            )
+
+    if args.report:
+        with open(args.report, "w", encoding="utf-8") as handle:
+            json.dump(yields, handle, indent=2)
+            handle.write("\n")
+        if not args.quiet:
+            print(f"wrote yield report to {args.report}", file=sys.stderr)
 
     if ok == 0:
         print(
@@ -646,6 +704,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.quiet:
         print(f"{len(rows)} postings across {len(sources)} feeds", file=sys.stderr)
+
+    if args.fail_on_empty:
+        empty = [item["label"] for item in yields if item["status"] == "empty"]
+        if empty:
+            print(
+                "these feeds returned zero postings: " + ", ".join(empty),
+                file=sys.stderr,
+            )
+            return 3
     return 0
 
 

@@ -48,8 +48,8 @@ Four scripts sit beside this file. They exist because the checks below are the o
 | Command | Answers | Exit codes |
 |---|---|---|
 | `python3 scripts/validate_config.py <root>/config.yml` | Is the config complete, and does every attachment exist, post-date the CV source, and carry the candidate's own name and email? | `0` run the pass, `1` stop |
-| `python3 scripts/scan_ats.py --config <root>/config.yml` | What is on the public ATS boards right now, filtered by title, place and age? | `0` clean, `2` every board failed (a broken search, not an empty market) |
-| `python3 scripts/scan_feeds.py --config <root>/config.yml` | What is on the RSS, JSON, sitemap and JobPosting feeds right now? Same filters, same TSV shape. | `0` clean, `2` every feed failed |
+| `python3 scripts/scan_ats.py --config <root>/config.yml` | What is on the public ATS boards right now, filtered by title, place and age? | `0` clean, `2` every board failed (a broken search, not an empty market), `3` a board returned nothing and `--fail-on-empty` was set |
+| `python3 scripts/scan_feeds.py --config <root>/config.yml` | What is on the RSS, JSON, sitemap and JobPosting feeds right now? Same filters, same TSV shape. | `0` clean, `2` every feed failed, `3` a feed returned nothing and `--fail-on-empty` was set |
 | `python3 scripts/check_drafts.py --config <root>/config.yml <folder>/applications.md` | Does every block pass the mechanical half of the quality gate? | `0` sendable, `1` at least one block is not |
 
 Add `--require-greeting` to `check_drafts.py` when `style.greeting` is `required`. Neither scanner nor linter judges whether the writing is good; they remove the errors that are objectively wrong, so the reading is spent on judgement.
@@ -76,6 +76,15 @@ Add `--require-greeting` to `check_drafts.py` when `style.greeting` is `required
 **Step 1, scan.** Work the `sources` list. Target 30 to 60 raw hits before filtering. Run `scan_ats.py` when `search.ats_boards` is set, then `scan_feeds.py` when `search.feeds` is set. Both return live postings with titles, places, dates and links, and those links are the employer page you need for Step 3. Set `search.exclude_locations` to the places the candidate cannot work, and expect most remote boards to return nothing because of it. Fall back to reading boards by hand for everything the scanners cannot see. A directory or board that returns nothing is a broken source, not a quiet market, so say which one it was.
 
 `scan_feeds.py` understands `rss` and `atom` feeds, `json` endpoints, `sitemap` pages, `jsonld` postings, and plain `html` link lists. For a board with no feed but with schema.org markup, set `type: jsonld` and `from_sitemap:` to its sitemap; the scanner reads each advert page and pulls the JobPosting block. That is the widest extraction path, and it is still read-only.
+
+Both scanners print a per-source yield line: `label: fetched postings, matched, new`. `new` is how many survived dedupe, so a source that fetched 100 and produced 0 new is either a duplicate of one you already read or a filter doing its job. A source that fetched 0 prints `WARNING: source returned nothing`, which means treat it as a broken source and say so, not as a quiet market. To collapse the same role found by both scanners, run them in order and pass the first output to the second with `--dedupe-against`:
+
+```bash
+python3 scripts/scan_ats.py --config config.yml --json --out ats.json
+python3 scripts/scan_feeds.py --config config.yml --dedupe-against ats.json --json --out feeds.json
+```
+
+Both dedupe on a canonical URL (tracking parameters, trailing slash and case removed) and on normalized company plus title, so `itpro.lk/job/16072/` from RSS, JSON and JobPosting counts once. `--report report.json` writes the yield table for the brief.
 
 **Step 2, triage.** Score 1 to 5, and write every posting to `discovered.tsv` including the rejects. The reject list is what makes tomorrow cheap.
 
