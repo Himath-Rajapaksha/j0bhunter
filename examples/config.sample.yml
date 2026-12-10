@@ -82,6 +82,12 @@ search:
       path_filter: "/job/"
       limit: 100
       label: itpro.lk-jsonld
+    # topjobs.lk: public listing table per functional area; advert pages are
+    # session-gated for scripts, so the listed title/employer/date/link is what
+    # we take. ITT and SEC are the IT and security areas.
+    - type: topjobs
+      label: topjobs.lk
+      areas: [ITT, SEC, SDQ, HNS]
   feed_max_age_days: 45
   exclude_locations: [united states, canada, united kingdom, emea]
 
@@ -97,7 +103,7 @@ sources:
     note: "sitemap at xpress.jobs/sitemap.xml"
   - name: "topjobs.lk"
     type: board
-    note: "listing readable, advert body login-gated"
+    note: "public listing table per functional area; advert body login-gated"
   - name: "employer careers pages"
     type: employer
     note: "read the PDF or OCR the poster, never the snippet"

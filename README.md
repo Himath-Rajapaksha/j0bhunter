@@ -60,7 +60,7 @@ config.example.yml        blank config, filled during setup
 scripts/
   validate_config.py      schema and attachment checks, exit 1 means stop
   scan_ats.py             pulls live postings from public ATS board APIs
-  scan_feeds.py           pulls RSS, JSON, sitemap and JobPosting feeds
+  scan_feeds.py           pulls RSS, JSON, sitemap, JobPosting and topjobs feeds
   check_drafts.py         lints drafted blocks against the quality gate
 assets/
   loop.svg                the diagram at the top of this file, animated
@@ -131,7 +131,7 @@ Two more caveats worth knowing. Some boards are 14 MB, so the scan asks for gzip
 
 ## Search wider: read the feeds
 
-Most local boards have no Greenhouse-style API, but they do publish something structured. `scan_feeds.py` reads five shapes, all public and unauthenticated, and emits the same TSV as the ATS scanner:
+Most local boards have no Greenhouse-style API, but they do publish something structured. `scan_feeds.py` reads six shapes, all public and unauthenticated, and emits the same TSV as the ATS scanner:
 
 ```bash
 python3 scripts/scan_feeds.py --config ~/job-hunt/config.yml
@@ -146,6 +146,7 @@ python3 scripts/scan_feeds.py --feed json:https://itpro.lk/api/v1/jobs?limit=100
 | `sitemap` | `urlset` and `sitemapindex` | enumerating advert URLs when there is no feed |
 | `jsonld` | schema.org `JobPosting` blocks | pages that mark up each advert |
 | `html` | posting-looking links | last resort |
+| `topjobs` | topjobs.lk listing tables, one request per functional area | topjobs.lk, whose advert pages need a session |
 
 `jsonld` is the widest path. Point `from_sitemap:` at a board's sitemap and each advert page is fetched in parallel and its `JobPosting` block read:
 
@@ -161,6 +162,8 @@ feeds:
 A JSON endpoint that omits the advert URL still works: `mapping.url_template` builds it from a field (`"https://itpro.lk/job/{id}/"`), and a numeric location id is treated as unknown rather than printed as a place. Feed rows are deduplicated by canonical URL and by normalized company plus title, so the same role in an RSS feed, a JSON endpoint and a JobPosting page appears once.
 
 `sitemap` rows are page leads whose title comes from the URL slug, not verified postings. Every source keeps the same hard rule as the rest of the skill: read, never submit.
+
+`topjobs.lk` needs its own type. Its advert pages are session-gated for scripts, but the public listing table per functional area carries everything Step 3 needs before the click: title, employer, opening date, closing date, town, and the advert link. Set `type: topjobs` with the areas to read (IT and security are `ITT` and `SEC`; software, hardware and networking are `SDQ` and `HNS`), and the scanner fetches one listing per area instead of every advert. A live run of those four areas returned 245 postings, of which 138 survived the title and freshness filters.
 
 ### Know what a source actually yielded
 

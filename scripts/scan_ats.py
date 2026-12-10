@@ -484,7 +484,8 @@ def parse_date(value: str):
         except ValueError:
             continue
     # Word dates some feeds use ("10 Dec 2026", "Thu, 10 Dec 2026 ...").
-    for fmt in ("%d %b %Y", "%d %B %Y", "%a, %d %b %Y %H:%M:%S %z", "%Y/%m/%d"):
+    for fmt in ("%d %b %Y", "%d %B %Y", "%a, %d %b %Y %H:%M:%S %z",
+                "%a %b %d %Y", "%Y/%m/%d"):
         try:
             parsed = datetime.strptime(text, fmt)
             return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)

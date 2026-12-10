@@ -6,13 +6,16 @@ structured: RSS, a small JSON endpoint, a sitemap, or schema.org JobPosting
 markup on each advert page. These sources are public and unauthenticated, so
 the same rules as scan_ats.py apply: read them, never submit anything.
 
-Five source types are supported:
+Six source types are supported:
 
     rss      RSS 2.0 or Atom feeds (itpro.lk, itjobs.lk, jobpal.lk, maruads.lk)
     json     a JSON array or the usual wrapper objects (itpro.lk/api/v1/jobs)
     sitemap  urlset or sitemapindex, including one level of child sitemaps
     jsonld   schema.org JobPosting blocks on an advert page
     html     a page whose links are the postings (last-resort extraction)
+    topjobs  topjobs.lk functional-area listings (its adverts are session-gated
+             for scripts, but the public listing table carries title, employer,
+             dates, town and the advert link, so one request per area is enough)
 
 `jsonld` can also be pointed at a sitemap (`from_sitemap:`), in which case it
 fetches every advert URL in the sitemap and reads the JobPosting block on each
@@ -64,7 +67,13 @@ import scan_ats as ats  # noqa: E402
 USER_AGENT = ats.USER_AGENT
 TIMEOUT = ats.TIMEOUT
 
-SOURCE_TYPES = {"rss", "atom", "json", "sitemap", "jsonld", "html"}
+SOURCE_TYPES = {"rss", "atom", "json", "sitemap", "jsonld", "html", "topjobs"}
+
+# topjobs.lk publishes its listings as one HTML table per functional area. The
+# advert pages need a session, but the table is public, so we read the table and
+# keep the advert link for Step 3 rather than fetching every advert.
+TOPJOBS_URL = "https://www.topjobs.lk/applicant/vacancybyfunctionalarea.jsp"
+TOPJOBS_AREAS = ("ITT", "SEC", "SDQ", "HNS")
 
 # Fields a JSON posting might use, in preference order. Every source that we
 # have seen uses one of these; an unknown shape is skipped, not guessed at.
@@ -370,6 +379,96 @@ def parse_html(html: str, page_url: str, label: str) -> list[dict]:
     return rows
 
 
+# ------------------------------------------------------------------ topjobs
+
+COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+TOPJOBS_ROW_RE = re.compile(
+    r'(<tr[^>]*id=["\']tr\d+["\'][^>]*>.*?</tr>)', re.I | re.S
+)
+CELL_RE = re.compile(r"<td[^>]*>(.*?)</td>", re.I | re.S)
+ALERT_RE = re.compile(
+    r"createAlert\(\s*'([^']*)'\s*,\s*'([^']*)'\s*,\s*'([^']*)'\s*,\s*'([^']*)'"
+)
+H2_RE = re.compile(r"<h2[^>]*>.*?<span[^>]*>(.*?)</span>.*?</h2>", re.I | re.S)
+H1_RE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.I | re.S)
+TOPJOBS_DATE_RE = re.compile(
+    r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{4}"
+)
+
+
+def _clean(fragment: str) -> str:
+    return _text(unescape(TAG_RE.sub(" ", fragment or "")))
+
+
+def parse_topjobs(html: str, page_url: str, label: str) -> list[dict]:
+    """Parse topjobs.lk's listing table into posting rows.
+
+    Each visible row is: index, job ref, title/employer, description, opening
+    date, closing date, town. Comments hold duplicate date cells, so they are
+    stripped first. The advert link is reconstructed from the row's
+    ac/jc/ec codes, which is the same link the page's own preview opens.
+    """
+    rows = []
+    for block in TOPJOBS_ROW_RE.findall(COMMENT_RE.sub("", html)):
+        alert = ALERT_RE.search(block)
+        ac = alert.group(2) if alert else ""
+        jc = alert.group(3) if alert else ""
+        ec = alert.group(4) if alert else ""
+        if not jc and not ec:
+            # Fall back to the hidden spans when createAlert is absent.
+            for name, current in (("AC", ac), ("JC", jc), ("EC", ec)):
+                if current:
+                    continue
+                found = re.search(
+                    rf'id="hdn{name}\d+"[^>]*>\s*([0-9A-Za-z]+)', block
+                )
+                if not found:
+                    continue
+                if name == "AC":
+                    ac = found.group(1)
+                elif name == "JC":
+                    jc = found.group(1)
+                else:
+                    ec = found.group(1)
+
+        title = _clean(H2_RE.search(block).group(1)) if H2_RE.search(block) else ""
+        company = _clean(H1_RE.search(block).group(1)) if H1_RE.search(block) else ""
+
+        cells = [_clean(cell) for cell in CELL_RE.findall(block)]
+        opening = closing = town = ""
+        if len(cells) >= 7:
+            opening, closing, town = cells[4], cells[5], cells[6]
+        else:
+            dates = TOPJOBS_DATE_RE.findall(_clean(block))
+            opening = dates[0] if dates else ""
+            closing = dates[1] if len(dates) > 1 else ""
+        if not opening:
+            found = TOPJOBS_DATE_RE.search(_clean(block))
+            opening = found.group(0) if found else ""
+
+        if not title:
+            continue
+        if jc or ec:
+            url = (
+                "https://www.topjobs.lk/employer/JobAdvertismentServlet"
+                f"?rid=0&ac={ac}&jc={jc}&ec={ec}"
+            )
+        else:
+            url = page_url
+        rows.append(
+            {
+                "provider": "topjobs",
+                "company": company or label,
+                "title": title,
+                "location": town,
+                "updated": opening,
+                "closing": closing,
+                "url": url,
+            }
+        )
+    return rows
+
+
 # ------------------------------------------------------------------ collect
 
 TYPE_PARSERS = {
@@ -411,10 +510,30 @@ def fetch_source(source: dict, fetcher=None) -> tuple[list[dict], str | None, bo
     label = _text(source.get("label")) or urllib.parse.urlparse(url).netloc or stype
     if stype not in SOURCE_TYPES:
         return [], f"{label}: unknown type {stype!r}", False
-    if not url and not source.get("from_sitemap"):
+    if not url and not source.get("from_sitemap") and stype != "topjobs":
         return [], f"{label}: no url", False
 
     try:
+        if stype == "topjobs":
+            base = url or TOPJOBS_URL
+            areas = source.get("areas") or list(TOPJOBS_AREAS)
+            jst = _text(source.get("jst")) or "OPEN"
+            rows: list[dict] = []
+            errors: list[Exception] = []
+            for area in areas:
+                target = _with_params(base, {"FA": area, "jst": jst})
+                try:
+                    raw = fetcher(target)
+                except (urllib.error.URLError, urllib.error.HTTPError,
+                        TimeoutError, ValueError) as exc:
+                    errors.append(exc)
+                    continue
+                text = raw if isinstance(raw, str) else raw.decode("utf-8", errors="replace")
+                rows.extend(parse_topjobs(text, target, label))
+            if not rows and errors and len(errors) == len(areas):
+                raise errors[0]
+            return rows, None, True
+
         if stype == "jsonld" and source.get("from_sitemap"):
             sitemap_raw = fetcher(source["from_sitemap"])
             locs, is_index = _sitemap_locs(sitemap_raw)
@@ -577,7 +696,7 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="TYPE:URL",
-        help="extra feed, repeatable. Types: rss, json, sitemap, jsonld, html",
+        help="extra feed, repeatable. Types: rss, json, sitemap, jsonld, html, topjobs",
     )
     parser.add_argument("--titles", help="comma-separated title phrases, overrides config")
     parser.add_argument("--locations", help="comma-separated place tokens, overrides config")

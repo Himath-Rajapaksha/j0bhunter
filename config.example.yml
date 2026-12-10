@@ -88,6 +88,11 @@ search:
   #     path_filter: "/job/"
   #     limit: 200
   #     label: itpro.lk
+  # topjobs.lk needs no url: it reads the public listing table for each
+  # functional area and keeps the advert link. Advert pages are session-gated.
+  #   - type: topjobs
+  #     label: topjobs.lk
+  #     areas: [ITT, SEC, SDQ, HNS]
   # Drop feed postings older than this many days. 0 disables the filter.
   feed_max_age_days: 45
   # A posting naming one of these places is out, even when it also names a

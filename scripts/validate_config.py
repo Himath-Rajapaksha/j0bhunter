@@ -54,7 +54,7 @@ ATS_PROVIDERS = {
 }
 
 # Feed source types accepted by scripts/scan_feeds.py.
-FEED_TYPES = {"rss", "atom", "json", "sitemap", "jsonld", "html"}
+FEED_TYPES = {"rss", "atom", "json", "sitemap", "jsonld", "html", "topjobs"}
 
 
 @dataclass
@@ -185,7 +185,11 @@ def check_schema(cfg: dict, report: Report) -> None:
                         f"search.feeds[{i}].type {feed_type!r} is not one of "
                         f"{sorted(FEED_TYPES)}"
                     )
-                if _blank(feed.get("url")) and _blank(feed.get("from_sitemap")):
+                if (
+                    feed_type != "topjobs"
+                    and _blank(feed.get("url"))
+                    and _blank(feed.get("from_sitemap"))
+                ):
                     report.error(f"search.feeds[{i}] has neither url nor from_sitemap")
 
     titles = search.get("titles")

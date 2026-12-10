@@ -6,6 +6,19 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-11
+
+### Added
+
+- `topjobs` feed type. The topjobs.lk advert pages are session-gated for
+  scripts, but its public listing table per functional area carries the title,
+  employer, opening and closing dates, town and advert link. One listing request
+  per area replaces hundreds of advert fetches; a live ITT/SEC/SDQ/HNS run read
+  245 postings and kept 138 after filtering.
+- `parse_date` now understands topjobs' word dates (`Thu Dec 10 2026`), so the
+  freshness filter works on those rows instead of treating every date as
+  unknown.
+
 ## [0.5.1] - 2026-12-10
 
 ### Added

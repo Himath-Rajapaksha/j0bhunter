@@ -108,6 +108,27 @@ HTML_PAGE = """<html><body>
 </body></html>
 """
 
+TOPJOBS_PAGE = """<html><body>
+<table>
+<tr id="tr0" onclick="createAlert('0','0000000399','0001581082','0000000525','tok')">
+  <td>1</td>
+  <td>1581082</td>
+  <td>
+    <span id="hdnJC0" hidden>0001581082</span>
+    <h2><span>Compliance Officer - Head Office </span></h2>
+    <h1>Maga Engineering (Pvt) Ltd</h1>
+  </td>
+  <td>Please Refer the advertisement &nbsp;</td>
+  <td nowrap> Thu Dec 10 2026</td>
+  <!-- <td class="add_startdate"><b>Opening Date:</b> Thu Dec 10 2026</td> -->
+  <td nowrap> Tue Dec 15 2026</td>
+  <!-- <td class="add_enddate"><b>Closing Date:</b> Tue Dec 15 2026</td> -->
+  <td nowrap> Nawala</td>
+</tr>
+</table>
+</body></html>
+"""
+
 
 class RssTests(unittest.TestCase):
     def test_rss_items_become_rows(self):
@@ -223,6 +244,48 @@ class HtmlTests(unittest.TestCase):
         rows = sf.parse_html(HTML_PAGE, "https://example.lk/jobs", "x")
         self.assertEqual([r["title"] for r in rows], ["SOC Analyst", "Help Desk Officer"])
         self.assertEqual(rows[0]["url"], "https://example.lk/jobs/1-soc-analyst")
+
+
+class TopjobsTests(unittest.TestCase):
+    def test_listing_row_becomes_a_posting(self):
+        rows = sf.parse_topjobs(
+            TOPJOBS_PAGE,
+            "https://www.topjobs.lk/applicant/vacancybyfunctionalarea.jsp?FA=ITT&jst=OPEN",
+            "topjobs.lk",
+        )
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["title"], "Compliance Officer - Head Office")
+        self.assertEqual(row["company"], "Maga Engineering (Pvt) Ltd")
+        self.assertEqual(row["location"], "Nawala")
+        self.assertEqual(row["updated"], "Thu Dec 10 2026")
+        self.assertEqual(row["closing"], "Tue Dec 15 2026")
+        self.assertIn("jc=0001581082", row["url"])
+        self.assertIn("ec=0000000525", row["url"])
+
+    def test_areas_are_fetched_and_rows_combined(self):
+        calls = []
+
+        def fetcher(url):
+            calls.append(url)
+            return TOPJOBS_PAGE.encode()
+
+        rows, note, ok = sf.fetch_source(
+            {"type": "topjobs", "areas": ["ITT", "SEC"], "label": "tj"}, fetcher=fetcher
+        )
+        self.assertTrue(ok)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("FA=ITT", calls[0])
+        self.assertIn("FA=SEC", calls[1])
+        self.assertEqual(len(rows), 2)
+
+    def test_topjobs_needs_no_url(self):
+        rows, _, ok = sf.fetch_source(
+            {"type": "topjobs", "areas": ["ITT"], "label": "tj"},
+            fetcher=lambda url: TOPJOBS_PAGE.encode(),
+        )
+        self.assertTrue(ok)
+        self.assertEqual(len(rows), 1)
 
 
 class CollectTests(unittest.TestCase):

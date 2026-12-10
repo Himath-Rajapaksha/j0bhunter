@@ -172,6 +172,12 @@ class FreshnessTests(unittest.TestCase):
         self.assertIsNone(sa.parse_date("last tuesday"))
         self.assertTrue(sa.is_fresh("last tuesday", 30))
 
+    def test_topjobs_word_date_parses(self):
+        parsed = sa.parse_date("Thu Dec 10 2026")
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed.year, 2026)
+        self.assertTrue(sa.is_fresh("Thu Dec 10 2026", 30))
+
     def test_old_posting_is_stale(self):
         self.assertFalse(sa.is_fresh("2020-01-01T00:00:00+00:00", 30))
 
