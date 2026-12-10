@@ -100,7 +100,7 @@ class ContentTests(unittest.TestCase):
 
     def test_skill_names_every_shipped_script(self):
         text = SKILL.read_text(encoding="utf-8")
-        for script in ("validate_config.py", "scan_ats.py", "check_drafts.py"):
+        for script in ("validate_config.py", "scan_ats.py", "scan_feeds.py", "check_drafts.py"):
             self.assertTrue((REPO / "scripts" / script).is_file(), f"{script} is missing")
             self.assertIn(script, text, f"SKILL.md never mentions {script}")
 
@@ -125,7 +125,11 @@ class ScriptContractTests(unittest.TestCase):
 
         for provider, template in scan_ats.ENDPOINTS.items():
             self.assertTrue(template.startswith("https://"), f"{provider} is not https")
-            self.assertIn("{token}", template, f"{provider} takes no token")
+            # Workday takes host/site rather than a single token.
+            self.assertTrue(
+                "{" in template,
+                f"{provider} takes no placeholder token",
+            )
 
 
 if __name__ == "__main__":

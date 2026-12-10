@@ -39,7 +39,22 @@ OPTIONAL_SEARCH = ["locations", "cadence", "seniority", "daily_cap", "min_score"
 # Kept in step with ENDPOINTS in scan_ats.py; tests/test_skill.py asserts the
 # two lists agree, so a provider cannot be added to one and forgotten in the
 # other.
-ATS_PROVIDERS = {"greenhouse", "lever", "ashby", "workable", "smartrecruiters"}
+ATS_PROVIDERS = {
+    "greenhouse",
+    "lever",
+    "ashby",
+    "workable",
+    "smartrecruiters",
+    "recruitee",
+    "bamboohr",
+    "breezy",
+    "personio",
+    "rippling",
+    "workday",
+}
+
+# Feed source types accepted by scripts/scan_feeds.py.
+FEED_TYPES = {"rss", "atom", "json", "sitemap", "jsonld", "html"}
 
 
 @dataclass
@@ -154,6 +169,24 @@ def check_schema(cfg: dict, report: Report) -> None:
                     )
                 if _blank(board.get("token")):
                     report.error(f"search.ats_boards[{i}].token is empty")
+
+    feeds = search.get("feeds")
+    if feeds is not None:
+        if not isinstance(feeds, list):
+            report.error("search.feeds is not a list")
+        else:
+            for i, feed in enumerate(feeds):
+                if not isinstance(feed, dict):
+                    report.error(f"search.feeds[{i}] is not a mapping")
+                    continue
+                feed_type = str(feed.get("type") or "").strip().lower()
+                if feed_type not in FEED_TYPES:
+                    report.error(
+                        f"search.feeds[{i}].type {feed_type!r} is not one of "
+                        f"{sorted(FEED_TYPES)}"
+                    )
+                if _blank(feed.get("url")) and _blank(feed.get("from_sitemap")):
+                    report.error(f"search.feeds[{i}] has neither url nor from_sitemap")
 
     titles = search.get("titles")
     if titles is not None and not isinstance(titles, list):

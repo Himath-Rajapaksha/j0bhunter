@@ -97,6 +97,24 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(report.ok, msg="; ".join(report.errors))
         self.assertTrue(any("attach_for" in w for w in report.warnings))
 
+    def test_unknown_feed_type_is_an_error(self):
+        cfg = load_yaml(SAMPLE)
+        cfg["search"]["feeds"] = [{"type": "carrier-pigeon", "url": "https://x/rss"}]
+        report = vc.validate(cfg, check_files=False)
+        self.assertTrue(any("feeds[0].type" in e for e in report.errors))
+
+    def test_feed_without_url_or_sitemap_is_an_error(self):
+        cfg = load_yaml(SAMPLE)
+        cfg["search"]["feeds"] = [{"type": "rss"}]
+        report = vc.validate(cfg, check_files=False)
+        self.assertTrue(any("neither url nor from_sitemap" in e for e in report.errors))
+
+    def test_unknown_ats_provider_is_an_error(self):
+        cfg = load_yaml(SAMPLE)
+        cfg["search"]["ats_boards"] = [{"provider": "monster", "token": "x"}]
+        report = vc.validate(cfg, check_files=False)
+        self.assertTrue(any("ats_boards[0].provider" in e for e in report.errors))
+
     def test_non_mapping_config_is_an_error(self):
         report = vc.validate(["not", "a", "mapping"], check_files=False)
         self.assertFalse(report.ok)

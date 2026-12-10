@@ -52,9 +52,49 @@ search:
       token: canonical
       label: Canonical
   ats_max_age_days: 45
+  feeds:
+    # IT-only, no login gate, and the API returns 100 postings per call.
+    - type: json
+      url: https://itpro.lk/api/v1/jobs
+      params: {limit: 100}
+      label: itpro.lk
+      mapping:
+        url_template: "https://itpro.lk/job/{id}/"
+    # The RSS feed carries the same postings plus a short description.
+    - type: rss
+      url: https://itpro.lk/rss/all/
+      label: itpro.lk-rss
+    - type: rss
+      url: https://itjobs.lk/feed
+      label: itjobs.lk
+    - type: rss
+      url: https://jobpal.lk/feed/
+      label: jobpal.lk
+    - type: rss
+      url: https://maruads.lk/feed
+      label: maruads.lk
+    - type: rss
+      url: https://www.rajayejobs.com/rss.xml
+      label: rajayejobs.com
+    # The site has no feed, but every advert carries schema.org JobPosting.
+    - type: jsonld
+      from_sitemap: https://itpro.lk/sitemap.xml
+      path_filter: "/job/"
+      limit: 100
+      label: itpro.lk-jsonld
+  feed_max_age_days: 45
   exclude_locations: [united states, canada, united kingdom, emea]
 
 sources:
+  - name: "itpro.lk"
+    type: board
+    note: "JSON /api/v1/jobs + RSS; IT-only, no login gate"
+  - name: "itjobs.lk"
+    type: board
+    note: "RSS /feed; IT-only; some overseas/visa roles"
+  - name: "xpressjobs.lk"
+    type: board
+    note: "sitemap at xpress.jobs/sitemap.xml"
   - name: "topjobs.lk"
     type: board
     note: "listing readable, advert body login-gated"
@@ -64,6 +104,9 @@ sources:
   - name: "LinkedIn"
     type: login_walled
     note: "404 to logged-out requests"
+  - name: "careervettai.me"
+    type: aggregator
+    note: "links each role to its employer page; confirm before drafting"
   - name: "Wellfound"
     type: aggregator
     note: "confirm at the employer before drafting"

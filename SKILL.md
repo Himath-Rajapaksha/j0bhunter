@@ -43,12 +43,13 @@ Never draft an application before `config.yml` exists. A draft written without t
 
 ## Shipped tools
 
-Three scripts sit beside this file. They exist because the checks below are the ones an agent ticks optimistically, and a script cannot be optimistic.
+Four scripts sit beside this file. They exist because the checks below are the ones an agent ticks optimistically, and a script cannot be optimistic.
 
 | Command | Answers | Exit codes |
 |---|---|---|
 | `python3 scripts/validate_config.py <root>/config.yml` | Is the config complete, and does every attachment exist, post-date the CV source, and carry the candidate's own name and email? | `0` run the pass, `1` stop |
 | `python3 scripts/scan_ats.py --config <root>/config.yml` | What is on the public ATS boards right now, filtered by title, place and age? | `0` clean, `2` every board failed (a broken search, not an empty market) |
+| `python3 scripts/scan_feeds.py --config <root>/config.yml` | What is on the RSS, JSON, sitemap and JobPosting feeds right now? Same filters, same TSV shape. | `0` clean, `2` every feed failed |
 | `python3 scripts/check_drafts.py --config <root>/config.yml <folder>/applications.md` | Does every block pass the mechanical half of the quality gate? | `0` sendable, `1` at least one block is not |
 
 Add `--require-greeting` to `check_drafts.py` when `style.greeting` is `required`. Neither scanner nor linter judges whether the writing is good; they remove the errors that are objectively wrong, so the reading is spent on judgement.
@@ -72,7 +73,9 @@ Add `--require-greeting` to `check_drafts.py` when `style.greeting` is `required
 
 **Step 0, load state.** Read `config.yml`, `state/sent.tsv`, and the newest dated folder. Anything in the newest folder was already covered.
 
-**Step 1, scan.** Work the `sources` list. Target 30 to 60 raw hits before filtering. Run `scan_ats.py` first when `search.ats_boards` is set: it returns live postings with titles, places, dates and employer links, and those links are the employer page you need for Step 3. Set `search.exclude_locations` to the places the candidate cannot work, and expect most remote boards to return nothing because of it. Fall back to reading boards by hand for everything the ATS cannot see. A directory or board that returns nothing is a broken source, not a quiet market, so say which one it was.
+**Step 1, scan.** Work the `sources` list. Target 30 to 60 raw hits before filtering. Run `scan_ats.py` when `search.ats_boards` is set, then `scan_feeds.py` when `search.feeds` is set. Both return live postings with titles, places, dates and links, and those links are the employer page you need for Step 3. Set `search.exclude_locations` to the places the candidate cannot work, and expect most remote boards to return nothing because of it. Fall back to reading boards by hand for everything the scanners cannot see. A directory or board that returns nothing is a broken source, not a quiet market, so say which one it was.
+
+`scan_feeds.py` understands `rss` and `atom` feeds, `json` endpoints, `sitemap` pages, `jsonld` postings, and plain `html` link lists. For a board with no feed but with schema.org markup, set `type: jsonld` and `from_sitemap:` to its sitemap; the scanner reads each advert page and pulls the JobPosting block. That is the widest extraction path, and it is still read-only.
 
 **Step 2, triage.** Score 1 to 5, and write every posting to `discovered.tsv` including the rejects. The reject list is what makes tomorrow cheap.
 
@@ -106,6 +109,8 @@ A login gate on the advert body is not a dead end. Open the advert page itself a
 | `employer` | Read the page directly. If it serves a PDF or an image, read the file itself. OCR an image. |
 | `login_walled` | One attempt per posting per run. Body unreadable means stop, record the block, and ask for pasted text. Never retry through guest endpoints or a second tool. |
 | `aggregator` | Unconfirmed by default. Employer's URL is canonical. |
+
+A `sitemap` feed lists pages, not postings: the title is derived from the URL slug. Treat those rows as leads to open, not as verified roles. `jsonld` and `rss` rows carry the advert's own title and link and can be triaged directly.
 
 ## Output contract
 

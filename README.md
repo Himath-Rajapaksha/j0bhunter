@@ -60,6 +60,7 @@ config.example.yml        blank config, filled during setup
 scripts/
   validate_config.py      schema and attachment checks, exit 1 means stop
   scan_ats.py             pulls live postings from public ATS board APIs
+  scan_feeds.py           pulls RSS, JSON, sitemap and JobPosting feeds
   check_drafts.py         lints drafted blocks against the quality gate
 assets/
   loop.svg                the diagram at the top of this file, animated
@@ -70,6 +71,7 @@ tests/
   test_validate_config.py
   test_skill.py
   test_scan_ats.py
+  test_scan_feeds.py
   test_check_drafts.py
 .github/workflows/ci.yml  tests on 3.9, 3.12, 3.13
 ```
@@ -83,7 +85,7 @@ Everything person-specific lives in `config.yml`, so the procedure stays generic
 | `identity` | Name, email, phone, location, links, current status |
 | `cv.source` | The canonical CV. The only source of facts. Never attached |
 | `cv.variants` | One entry per CV: PDF path, title line, `attach_for` keywords, `evidence` lines, `avoid` words |
-| `search` | Locations and `exclude_locations`, cadence, seniority bands, excluded titles, experience ceiling, daily cap, minimum score, titles to match, `ats_boards` to poll |
+| `search` | Locations and `exclude_locations`, cadence, seniority bands, excluded titles, experience ceiling, daily cap, minimum score, titles to match, `ats_boards` and `feeds` to poll |
 | `sources` | Boards, employer pages, login-walled sites, aggregators, each with its read rule |
 | `never_list` | Achievements you have chosen to leave off, honoured everywhere |
 | `style` | Language, word ceiling, greeting, banned words |
@@ -119,13 +121,46 @@ python3 scripts/scan_ats.py --board greenhouse:canonical --titles "soc,it suppor
 greenhouse  canonical  Linux Software Engineer  Home Based - APAC  2026-11-22  https://job-boards.greenhouse.io/canonical/jobs/7432750
 ```
 
-Supported: Greenhouse, Lever, Ashby, Workable, SmartRecruiters. Each parser was checked against a live board, so a payload that changes shape is reported and skipped rather than guessed at. Title matching respects word boundaries, so `soc` does not match `social`.
+Supported: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, BambooHR, Breezy, Personio, Rippling and Workday. Each parser was checked against a live board, so a payload that changes shape is reported and skipped rather than guessed at. Title matching respects word boundaries, so `soc` does not match `social`.
 
 Exit `0` is a clean scan. Exit `2` means every board failed, which is a broken search rather than an empty market, and the difference is the reason the code exists.
 
 `exclude_locations` is the filter that makes remote work usable. A posting that names a country you cannot work in is out even when it also names one you can, because "Remote, United States" is not remote work for someone who needs local payroll. Run a live pass and the difference is stark: Canonical's 319 postings produce three that accept Sri Lanka, while GitLab, Cloudflare, Elastic, Datadog, Okta, Twilio, Keeper Security and Deel produce none. Scanning those eight boards every morning returns nothing, which is the argument for the exclusion list rather than a shelf of hope.
 
 Two more caveats worth knowing. Some boards are 14 MB, so the scan asks for gzip and unpacks it, which took a live 884-posting board from 17 seconds to 3.5. And on SmartRecruiters, `releasedDate` is the refresh date rather than the publication date, so freshness filtering there proves nothing and the title filter has to do the work.
+
+## Search wider: read the feeds
+
+Most local boards have no Greenhouse-style API, but they do publish something structured. `scan_feeds.py` reads five shapes, all public and unauthenticated, and emits the same TSV as the ATS scanner:
+
+```bash
+python3 scripts/scan_feeds.py --config ~/job-hunt/config.yml
+python3 scripts/scan_feeds.py --feed rss:https://itpro.lk/rss/all/ --titles "soc analyst" --json
+python3 scripts/scan_feeds.py --feed json:https://itpro.lk/api/v1/jobs?limit=100
+```
+
+| `type` | Reads | Use it for |
+|---|---|---|
+| `rss` / `atom` | RSS 2.0 and Atom | boards that syndicate new postings |
+| `json` | a JSON array or wrapper, with optional `mapping` and `url_template` | small public APIs |
+| `sitemap` | `urlset` and `sitemapindex` | enumerating advert URLs when there is no feed |
+| `jsonld` | schema.org `JobPosting` blocks | pages that mark up each advert |
+| `html` | posting-looking links | last resort |
+
+`jsonld` is the widest path. Point `from_sitemap:` at a board's sitemap and each advert page is fetched in parallel and its `JobPosting` block read:
+
+```yaml
+feeds:
+  - type: jsonld
+    from_sitemap: https://itpro.lk/sitemap.xml
+    path_filter: "/job/"
+    limit: 100
+    label: itpro.lk
+```
+
+A JSON endpoint that omits the advert URL still works: `mapping.url_template` builds it from a field (`"https://itpro.lk/job/{id}/"`), and a numeric location id is treated as unknown rather than printed as a place. Feed rows are deduplicated against each other by normalized company and title, so the same role in an RSS feed and a JSON endpoint appears once.
+
+`sitemap` rows are page leads whose title comes from the URL slug, not verified postings. Every source keeps the same hard rule as the rest of the skill: read, never submit.
 
 ## Write better: lint the drafts, do not admire them
 

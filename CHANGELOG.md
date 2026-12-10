@@ -6,6 +6,37 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
+### Added
+
+- `scripts/scan_feeds.py`, a second scanner for the sources an ATS cannot see.
+  It reads `rss` and `atom` feeds, `json` endpoints (with an optional `mapping`
+  and `url_template`), `sitemap` and `sitemapindex` files, schema.org
+  `JobPosting` blocks (`jsonld`), and plain `html` link lists. Output is the
+  same TSV/JSON shape `scan_ats.py` emits, so one pass can concatenate the two.
+  `jsonld` also accepts `from_sitemap:`, which fetches every advert URL in a
+  sitemap in parallel and reads its `JobPosting` block — the widest extraction
+  path for boards with no feed.
+- Six more ATS providers in `scan_ats.py`: Recruitee, BambooHR, Breezy,
+  Personio, Rippling and Workday (which is a JSON `POST` and takes a
+  `host/site` token). Each parser was checked against a live board.
+- `search.feeds` and `search.feed_max_age_days` in the config, validated by
+  `validate_config.py` (unknown feed type, and a feed with neither `url` nor
+  `from_sitemap`, are errors).
+- `tests/test_scan_feeds.py`: 27 tests covering every source type, dedupe,
+  filters, path filtering, URL templates and the CLI exit codes.
+- The sample config now ships real Sri Lankan feeds: `itpro.lk` JSON and RSS,
+  `itjobs.lk`, `jobpal.lk`, `maruads.lk`, `rajayejobs.com`, and a `jsonld`
+  source driven from itpro.lk's sitemap.
+
+### Fixed
+
+- Feed rows deduplicate by normalized company and title with a trailing
+  "at <company>" removed, so the same role in RSS and JSON appears once.
+  Numeric location ids are treated as unknown instead of printed as a place.
+  Blogger feeds that put an email in `dc:creator` use the feed label instead.
+
 ## [0.4.0] - 2026-12-10
 
 ### Fixed

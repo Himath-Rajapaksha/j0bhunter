@@ -55,15 +55,41 @@ search:
   # Public ATS boards, polled directly by scripts/scan_ats.py. These endpoints
   # need no login and return structured postings with titles, locations and
   # links, which makes them the cheapest source in the hunt.
-  # provider is one of: greenhouse, lever, ashby, workable, smartrecruiters
+  # provider is one of: greenhouse, lever, ashby, workable, smartrecruiters,
+  # recruitee, bamboohr, breezy, personio, rippling, workday
   # The token is the last path segment of the board URL, e.g.
   # https://job-boards.greenhouse.io/canonical means token: canonical
+  # Workday takes host/site instead, e.g. workday:cisco.wd5.myworkdayjobs.com/Cisco_Careers
   ats_boards: []
   #   - provider: greenhouse
   #     token: canonical
   #     label: Canonical
+  #   - provider: workday
+  #     token: cisco.wd5.myworkdayjobs.com/Cisco_Careers
+  #     label: Cisco
   # Drop ATS postings older than this many days. 0 disables the filter.
   ats_max_age_days: 45
+  # Public feeds, polled by scripts/scan_feeds.py. Use these for boards that
+  # have no ATS: RSS, a small JSON endpoint, a sitemap, or JobPosting markup.
+  # type is one of: rss | atom | json | sitemap | jsonld | html
+  # Only reads; never submits or applies.
+  feeds: []
+  #   - type: rss
+  #     url: https://itpro.lk/rss/all/
+  #     label: itpro.lk
+  #   - type: json
+  #     url: https://itpro.lk/api/v1/jobs
+  #     params: {limit: 100}
+  #     label: itpro.lk
+  #     mapping:
+  #       url_template: "https://itpro.lk/job/{id}/"
+  #   - type: jsonld
+  #     from_sitemap: https://itpro.lk/sitemap.xml
+  #     path_filter: "/job/"
+  #     limit: 200
+  #     label: itpro.lk
+  # Drop feed postings older than this many days. 0 disables the filter.
+  feed_max_age_days: 45
   # A posting naming one of these places is out, even when it also names a
   # place that is in. "Remote, United States" is not remote work for someone
   # who needs local payroll, and the difference is the whole filter.

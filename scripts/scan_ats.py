@@ -4,19 +4,25 @@
 Job boards are slow to read and easy to get wrong: some adverts are images,
 some bodies are behind a login, and aggregators carry stale roles. The ATS
 that sits behind an employer's careers page has none of those problems. These
-endpoints are public, unauthenticated, and return structured JSON with titles,
+endpoints are public, unauthenticated, and return structured data with titles,
 locations, absolute URLs and update dates.
 
-Greenhouse, Lever, Ashby, Workable and SmartRecruiters all expose a public,
-unauthenticated board endpoint; each parser below was checked against a live
-board (greenhouse/canonical, lever/leverdemo, ashby/openai,
-workable/blueground, smartrecruiters/BoschGroup). A board that changes its
+Eleven vendors are supported. Greenhouse, Lever, Ashby, Workable,
+SmartRecruiters, Recruitee, BambooHR, Breezy, Rippling and Workday return JSON;
+Personio returns XML. Every parser was checked against a live board
+(greenhouse/canonical, lever/leverdemo, ashby/openai, workable/blueground,
+smartrecruiters/BoschGroup, recruitee/bunq, bamboohr/vercel,
+breezy/breezy, rippling/rippling, personio/personio,
+workday/cisco.wd5.myworkdayjobs.com/Cisco_Careers). A board that changes its
 payload shape gets skipped rather than guessed at.
 
 Usage:
     python3 scripts/scan_ats.py --config ~/job-hunt/config.yml
     python3 scripts/scan_ats.py --board greenhouse:canonical --titles "soc analyst,junior"
     python3 scripts/scan_ats.py --config config.yml --json --out postings.json
+
+Workday boards take a host/site token, e.g.
+    --board workday:cisco.wd5.myworkdayjobs.com/Cisco_Careers
 
 Output is a TSV on stdout: provider, company, title, location, updated, url.
 Diagnostics go to stderr, so piping stdout into a file stays clean.
@@ -36,6 +42,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 try:
@@ -43,7 +50,7 @@ try:
 except ImportError:  # pragma: no cover - dependency guard
     sys.exit("pyyaml is required: python3 -m pip install pyyaml")
 
-USER_AGENT = "j0bhunter/0.3 (+https://github.com/Himath-Rajapaksha/j0bhunter)"
+USER_AGENT = "j0bhunter/0.5 (+https://github.com/Himath-Rajapaksha/j0bhunter)"
 TIMEOUT = 45
 
 ENDPOINTS = {
@@ -52,20 +59,50 @@ ENDPOINTS = {
     "ashby": "https://api.ashbyhq.com/posting-api/job-board/{token}",
     "workable": "https://apply.workable.com/api/v1/widget/accounts/{token}?details=true",
     "smartrecruiters": "https://api.smartrecruiters.com/v1/companies/{token}/postings?limit=100",
+    "recruitee": "https://{token}.recruitee.com/api/offers/",
+    "bamboohr": "https://{token}.bamboohr.com/careers/list",
+    "breezy": "https://{token}.breezy.hr/json",
+    "personio": "https://{token}.jobs.personio.de/xml",
+    "rippling": "https://api.rippling.com/platform/api/ats/v1/board/{token}/jobs",
+    # Workday is special: the token is "host/site" and the call is a POST.
+    "workday": "https://{host}/wday/cxs/{tenant}/{site}/jobs",
 }
 
+# Personio answers with XML rather than JSON.
+XML_PROVIDERS = {"personio"}
 
-def fetch_json(url: str, timeout: int = TIMEOUT):
-    # Big boards run to 14 MB uncompressed, so ask for gzip and unpack it.
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"},
-    )
+
+def fetch_bytes(url: str, timeout: int = TIMEOUT, body: dict | None = None) -> bytes:
+    """Fetch a URL, asking for gzip. `body` makes it a JSON POST."""
+    headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip", "Accept": "*/*"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, headers=headers)
     with urllib.request.urlopen(request, timeout=timeout) as response:
         raw = response.read()
-        if response.headers.get("Content-Encoding") == "gzip":
+        if (response.headers.get("Content-Encoding") or "").lower() == "gzip":
             raw = gzip.decompress(raw)
-        return json.loads(raw.decode("utf-8", errors="replace"))
+        return raw
+
+
+def fetch_json(url: str, timeout: int = TIMEOUT, body: dict | None = None):
+    raw = fetch_bytes(url, timeout=timeout, body=body)
+    return json.loads(raw.decode("utf-8", errors="replace"))
+
+
+def split_workday(token: str) -> tuple[str, str, str]:
+    """Split 'host/site' into (host, tenant, site)."""
+    host, _, site = token.partition("/")
+    host = host.strip()
+    site = site.strip()
+    if not host or not site or "." not in host:
+        raise ValueError(
+            "workday token must be host/site, e.g. "
+            "cisco.wd5.myworkdayjobs.com/Cisco_Careers"
+        )
+    return host, host.split(".")[0], site
 
 
 def _as_list(payload) -> list:
@@ -73,7 +110,7 @@ def _as_list(payload) -> list:
     if isinstance(payload, list):
         return payload
     if isinstance(payload, dict):
-        for key in ("jobs", "content", "postings", "results", "data"):
+        for key in ("jobs", "content", "postings", "results", "data", "offers", "result", "jobPostings"):
             value = payload.get(key)
             if isinstance(value, list):
                 return value
@@ -82,6 +119,14 @@ def _as_list(payload) -> list:
 
 def _text(value) -> str:
     return " ".join(str(value or "").split())
+
+
+def _join(*parts) -> str:
+    return ", ".join(_text(part) for part in parts if _text(part))
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
 
 
 def parse_greenhouse(payload, token: str) -> list[dict]:
@@ -199,12 +244,183 @@ def parse_smartrecruiters(payload, token: str) -> list[dict]:
     return rows
 
 
+def parse_recruitee(payload, token: str) -> list[dict]:
+    """Recruitee: https://{token}.recruitee.com/api/offers/ -> {"offers": [...]}"""
+    rows = []
+    for job in _as_list(payload):
+        if not isinstance(job, dict):
+            continue
+        locations = job.get("locations")
+        if isinstance(locations, list) and locations:
+            first = locations[0] if isinstance(locations[0], dict) else {}
+            location = _join(first.get("city"), first.get("country"))
+        else:
+            location = _join(job.get("city"), job.get("country"))
+        rows.append(
+            {
+                "provider": "recruitee",
+                "company": token,
+                "title": _text(job.get("title")),
+                "location": location,
+                "updated": _text(job.get("published_at") or job.get("created_at")),
+                "url": _text(job.get("careers_url") or job.get("careers_apply_url")),
+            }
+        )
+    return rows
+
+
+def parse_bamboohr(payload, token: str) -> list[dict]:
+    """BambooHR: https://{token}.bamboohr.com/careers/list -> {"result": [...]}"""
+    rows = []
+    for job in _as_list(payload):
+        if not isinstance(job, dict):
+            continue
+        location = job.get("location") or {}
+        if isinstance(location, dict):
+            place = _join(
+                location.get("city"), location.get("state"), location.get("country")
+            )
+        else:
+            place = _text(location)
+        if not place and job.get("isRemote"):
+            place = "Remote"
+        job_id = _text(job.get("id"))
+        url = f"https://{token}.bamboohr.com/careers/{job_id}" if job_id else ""
+        rows.append(
+            {
+                "provider": "bamboohr",
+                "company": token,
+                "title": _text(job.get("jobOpeningName") or job.get("title")),
+                "location": place,
+                "updated": _text(job.get("datePosted") or job.get("postedDate")),
+                "url": url,
+            }
+        )
+    return rows
+
+
+def parse_breezy(payload, token: str) -> list[dict]:
+    """Breezy HR: https://{token}.breezy.hr/json -> list of positions."""
+    rows = []
+    for job in _as_list(payload):
+        if not isinstance(job, dict):
+            continue
+        location = job.get("location") or {}
+        if isinstance(location, dict):
+            place = _text(location.get("name")) or _join(
+                location.get("city"), location.get("state")
+            )
+            if not place and location.get("is_remote"):
+                place = "Remote"
+        else:
+            place = _text(location)
+        rows.append(
+            {
+                "provider": "breezy",
+                "company": token,
+                "title": _text(job.get("name") or job.get("title")),
+                "location": place,
+                "updated": _text(job.get("published_date")),
+                "url": _text(job.get("url")),
+            }
+        )
+    return rows
+
+
+def parse_personio(payload, token: str) -> list[dict]:
+    """Personio: https://{token}.jobs.personio.de/xml -> <workzag-jobs> XML."""
+    rows = []
+    if isinstance(payload, str):
+        payload = payload.encode("utf-8")
+    try:
+        root = ET.fromstring(payload)
+    except (ET.ParseError, TypeError):
+        return rows
+    for position in root.iter():
+        if _local(position.tag) != "position":
+            continue
+        fields = {}
+        for child in position:
+            fields[_local(child.tag)] = _text(child.text)
+        job_id = fields.get("id", "")
+        offices = [
+            _text(child.text)
+            for child in position
+            if _local(child.tag) == "office" and _text(child.text)
+        ]
+        rows.append(
+            {
+                "provider": "personio",
+                "company": fields.get("subcompany") or token,
+                "title": fields.get("name", ""),
+                "location": _join(*offices),
+                "updated": fields.get("createdat") or fields.get("createdat", ""),
+                "url": (
+                    f"https://{token}.jobs.personio.de/job/{job_id}" if job_id else ""
+                ),
+            }
+        )
+    return rows
+
+
+def parse_rippling(payload, token: str) -> list[dict]:
+    """Rippling: https://api.rippling.com/platform/api/ats/v1/board/{token}/jobs"""
+    rows = []
+    for job in _as_list(payload):
+        if not isinstance(job, dict):
+            continue
+        location = job.get("workLocation")
+        if isinstance(location, dict):
+            location = location.get("label")
+        rows.append(
+            {
+                "provider": "rippling",
+                "company": token,
+                "title": _text(job.get("name")),
+                "location": _text(location),
+                "updated": _text(job.get("createdAt") or job.get("updatedAt")),
+                "url": _text(job.get("url")),
+            }
+        )
+    return rows
+
+
+def parse_workday(payload, token: str) -> list[dict]:
+    """Workday: POST /wday/cxs/{tenant}/{site}/jobs -> {"jobPostings": [...]}"""
+    host, _, site = token.partition("/")
+    rows = []
+    for job in _as_list(payload):
+        if not isinstance(job, dict):
+            continue
+        path = _text(job.get("externalPath"))
+        url = f"https://{host}/{site}{path}" if path else ""
+        rows.append(
+            {
+                "provider": "workday",
+                "company": token,
+                "title": _text(job.get("title")),
+                "location": _text(job.get("locationsText")),
+                "updated": _text(
+                    job.get("postedOn") or job.get("startDate") or job.get("endDate")
+                ),
+                "url": url,
+            }
+        )
+    return rows
+
+
 PARSERS = {
     "greenhouse": parse_greenhouse,
     "lever": parse_lever,
     "ashby": parse_ashby,
     "workable": parse_workable,
     "smartrecruiters": parse_smartrecruiters,
+    "recruitee": parse_recruitee,
+    "bamboohr": parse_bamboohr,
+    "breezy": parse_breezy,
+    "personio": parse_personio,
+    "rippling": parse_rippling,
+    "workday": parse_workday,
 }
 
 
@@ -261,6 +477,13 @@ def parse_date(value: str):
             return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
         except ValueError:
             continue
+    # Word dates some feeds use ("10 Dec 2026", "Thu, 10 Dec 2026 ...").
+    for fmt in ("%d %b %Y", "%d %B %Y", "%a, %d %b %Y %H:%M:%S %z", "%Y/%m/%d"):
+        try:
+            parsed = datetime.strptime(text, fmt)
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
     return None
 
 
@@ -280,10 +503,12 @@ def collect(
     locations: list[str],
     max_age_days: int = 45,
     fetcher=None,
+    xml_fetcher=None,
     exclude_locations: list[str] | None = None,
 ) -> tuple[list[dict], list[str], int]:
     """Fetch every board, filter, and return (rows, error messages)."""
     fetcher = fetcher or fetch_json
+    xml_fetcher = xml_fetcher or fetch_bytes
     exclude_locations = exclude_locations or []
     rows: list[dict] = []
     errors: list[str] = []
@@ -295,16 +520,32 @@ def collect(
         token = _text(board.get("token"))
         label = _text(board.get("label")) or token
 
-        if provider not in ENDPOINTS:
+        if provider not in PARSERS:
             errors.append(f"{label}: unknown provider {provider!r}")
             continue
         if not token:
             errors.append(f"{label}: no token")
             continue
 
-        url = ENDPOINTS[provider].format(token=urllib.parse.quote(token, safe=""))
         try:
-            payload = fetcher(url)
+            if provider == "workday":
+                host, tenant, site = split_workday(token)
+                url = f"https://{host}/wday/cxs/{tenant}/{urllib.parse.quote(site, safe='')}/jobs"
+                payload = fetcher(
+                    url,
+                    body={
+                        "appliedFacets": {},
+                        "limit": int(board.get("limit") or 50),
+                        "offset": 0,
+                        "searchText": "",
+                    },
+                )
+            elif provider in XML_PROVIDERS:
+                url = ENDPOINTS[provider].format(token=urllib.parse.quote(token, safe=""))
+                payload = xml_fetcher(url)
+            else:
+                url = ENDPOINTS[provider].format(token=urllib.parse.quote(token, safe=""))
+                payload = fetcher(url)
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
             errors.append(f"{label}: {type(exc).__name__} {exc}")
             continue
@@ -361,7 +602,7 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="PROVIDER:TOKEN",
-        help="extra board, repeatable. Example: greenhouse:canonical",
+        help="extra board, repeatable. Example: greenhouse:canonical, workday:host/site",
     )
     parser.add_argument("--titles", help="comma-separated title phrases, overrides config")
     parser.add_argument("--locations", help="comma-separated place tokens, overrides config")
