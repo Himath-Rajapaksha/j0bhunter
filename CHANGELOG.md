@@ -6,6 +6,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 ### Fixed
 
 - A missing `~/.job-hunt-root` resolves to an empty `~/job-hunt` and looks
@@ -129,6 +131,7 @@ not from imagination.
 - Pinned hunt root: setup named a root the resolution order could not find from
   another directory.
 
+[0.4.0]: https://github.com/Himath-Rajapaksha/j0bhunter/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Himath-Rajapaksha/j0bhunter/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Himath-Rajapaksha/j0bhunter/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Himath-Rajapaksha/j0bhunter/releases/tag/v0.1.0
